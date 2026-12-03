@@ -1,7 +1,6 @@
 
 import React, {
   useCallback,
-  useEffect,
   useRef,
   useState,
 } from "react";
@@ -21,6 +20,7 @@ import {
 } from "expo-camera";
 import {
   router,
+  useFocusEffect,
 } from "expo-router";
 import {
   SafeAreaView,
@@ -53,9 +53,11 @@ import type {
 import type {
   Trail,
 } from "@/features/parks/types";
+
 // ---------------------------------------------------------
 // ESTILOS DE HITO
 // ---------------------------------------------------------
+
 const C = {
   bg: "#0B0C0D",
   surface: "#17181B",
@@ -66,48 +68,65 @@ const C = {
   limeDim: "rgba(198,255,77,0.10)",
   danger: "#FF625C",
 };
+
 // ---------------------------------------------------------
 // PANTALLA CHECK-IN
 // ---------------------------------------------------------
+
 export default function TrekkingCheckInScreen() {
   const {
     accessToken,
     setActiveLocalTrekking,
   } = useAuth();
+
   const ownerUserId = accessToken
     ? String(getUserIdFromToken(accessToken) ?? "")
     : "";
+
   const [permission, requestPermission] =
     useCameraPermissions();
+
   const [drafts, setDrafts] = useState<
     LocalTrekking[]
   >([]);
+
   const [trails, setTrails] = useState<
     Trail[]
   >([]);
+
   const [selectedDraftId, setSelectedDraftId] =
     useState<string | null>(null);
+
   const [isLoading, setIsLoading] =
     useState(true);
+
   const [isDownloading, setIsDownloading] =
     useState(false);
+
   const [isCameraVisible, setIsCameraVisible] =
     useState(false);
+
   const [isProcessing, setIsProcessing] =
     useState(false);
+
   const [completed, setCompleted] =
     useState(false);
+
   const scanningLock = useRef(false);
   const preparingLock = useRef(false);
+
   // -------------------------------------------------------
   // CARGAR PREPARACIONES Y DATOS OFFLINE
   // -------------------------------------------------------
+
   const loadData = useCallback(async () => {
     if (!/^[1-9]\d*$/.test(ownerUserId)) {
       setIsLoading(false);
       return;
     }
+
     setIsLoading(true);
+
     try {
       const [
         localDrafts,
@@ -116,8 +135,10 @@ export default function TrekkingCheckInScreen() {
         getLocalTrekkingDrafts(ownerUserId),
         getCachedTrails(),
       ]);
+
       setDrafts(localDrafts);
       setTrails(localTrails);
+
       setSelectedDraftId((current) => {
         if (
           current &&
@@ -127,6 +148,7 @@ export default function TrekkingCheckInScreen() {
         ) {
           return current;
         }
+
         return localDrafts.length === 1
           ? localDrafts[0].local_id
           : null;
@@ -136,6 +158,7 @@ export default function TrekkingCheckInScreen() {
         "Error al cargar preparaciones:",
         error,
       );
+
       Alert.alert(
         "No se pudieron cargar los datos",
         "Revisa el almacenamiento local de Hito.",
@@ -144,14 +167,22 @@ export default function TrekkingCheckInScreen() {
       setIsLoading(false);
     }
   }, [ownerUserId]);
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+
+  // Recargar las preparaciones cada vez que
+  // esta pantalla vuelva a recibir el foco.
+  useFocusEffect(
+    useCallback(() => {
+      void loadData();
+    }, [loadData]),
+  );
+
   // -------------------------------------------------------
   // ABRIR CÁMARA
   // -------------------------------------------------------
+
   const handleOpenCamera = async () => {
     if (preparingLock.current) return;
+
     if (!selectedDraftId) {
       Alert.alert(
         "Selecciona una excursión",
@@ -159,9 +190,11 @@ export default function TrekkingCheckInScreen() {
       );
       return;
     }
+
     const selectedDraft = drafts.find(
       (draft) => draft.local_id === selectedDraftId,
     );
+
     if (!selectedDraft) {
       Alert.alert(
         "Excursión no disponible",
@@ -169,24 +202,35 @@ export default function TrekkingCheckInScreen() {
       );
       return;
     }
+
     preparingLock.current = true;
     setIsDownloading(true);
+
     try {
       const trailId = selectedDraft.trail_id;
+
       // Comprobar una descarga completa y verificable del sendero.
       let isReady = await hasOfflineTrailSnapshot(trailId);
+
       if (!isReady) {
         try {
           await downloadOfflineCatalog();
+
           // Comprobar nuevamente la integridad después de guardar.
           isReady = await hasOfflineTrailSnapshot(trailId);
+
           if (isReady) await loadData();
         } catch (error) {
           // No se borran los datos existentes ante un fallo de red.
-          console.warn("[Hito] Descarga offline no disponible:", error);
+          console.warn(
+            "[Hito] Descarga offline no disponible:",
+            error,
+          );
+
           isReady = await hasOfflineTrailSnapshot(trailId);
         }
       }
+
       if (!isReady) {
         Alert.alert(
           "Datos del sendero no disponibles",
@@ -194,8 +238,10 @@ export default function TrekkingCheckInScreen() {
         );
         return;
       }
+
       if (!permission?.granted) {
         const result = await requestPermission();
+
         if (!result.granted) {
           Alert.alert(
             "Permiso de cámara",
@@ -204,10 +250,15 @@ export default function TrekkingCheckInScreen() {
           return;
         }
       }
+
       scanningLock.current = false;
       setIsCameraVisible(true);
     } catch (error) {
-      console.error("[Hito] No se pudo preparar el Check-In:", error);
+      console.error(
+        "[Hito] No se pudo preparar el Check-In:",
+        error,
+      );
+
       Alert.alert(
         "No se pudo preparar el Check-In",
         "Comprueba los datos guardados en el dispositivo y vuelve a intentarlo.",
@@ -217,10 +268,11 @@ export default function TrekkingCheckInScreen() {
       setIsDownloading(false);
     }
   };
-  // -------------------------------------------------------
+
   // -------------------------------------------------------
   // ESCANEAR Y REALIZAR CHECK-IN
   // -------------------------------------------------------
+
   const handleQrScanned = async (
     result: BarcodeScanningResult,
   ) => {
@@ -231,24 +283,30 @@ export default function TrekkingCheckInScreen() {
     ) {
       return;
     }
+
     scanningLock.current = true;
     setIsProcessing(true);
+
     try {
       const response = await startTrekkingByQr({
         trekkingLocalId: selectedDraftId,
         ownerUserId,
         qrIdentifier: result.data,
       });
+
       setActiveLocalTrekking(response.group);
       setIsCameraVisible(false);
       setCompleted(true);
+
       await loadData();
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
           : "No fue posible registrar el Check-In.";
+
       setIsCameraVisible(false);
+
       Alert.alert(
         "Check-In no realizado",
         message,
@@ -258,19 +316,24 @@ export default function TrekkingCheckInScreen() {
       setIsProcessing(false);
     }
   };
+
   // -------------------------------------------------------
   // NOMBRE DEL SENDERO
   // -------------------------------------------------------
+
   const getTrailName = (trailId: number) => {
     const trail = trails.find(
       (item) => item.id === trailId,
     );
+
     return trail?.name ??
       `Sendero #${trailId}`;
   };
+
   // -------------------------------------------------------
   // CHECK-IN COMPLETADO
   // -------------------------------------------------------
+
   if (completed) {
     return (
       <SafeAreaView style={styles.container}>
@@ -282,26 +345,31 @@ export default function TrekkingCheckInScreen() {
               color={C.lime}
             />
           </View>
+
           <Text style={styles.completedTitle}>
             Check-In registrado
           </Text>
+
           <Text style={styles.completedDescription}>
             Tu excursión está en curso.
             El QR de entrada y la hora de inicio
             quedaron guardados en el dispositivo.
           </Text>
+
           <View style={styles.notice}>
             <Ionicons
               name="information-circle-outline"
               size={20}
               color={C.lime}
             />
+
             <Text style={styles.noticeText}>
               La conexión automática con el mapa
               y el seguimiento GPS se integrará
               en el siguiente avance.
             </Text>
           </View>
+
           <Pressable
             style={styles.primaryButton}
             onPress={() =>
@@ -316,9 +384,11 @@ export default function TrekkingCheckInScreen() {
       </SafeAreaView>
     );
   }
+
   // -------------------------------------------------------
   // CÁMARA DE CHECK-IN
   // -------------------------------------------------------
+
   if (isCameraVisible) {
     return (
       <SafeAreaView style={styles.cameraScreen}>
@@ -334,14 +404,17 @@ export default function TrekkingCheckInScreen() {
               : undefined
           }
         />
+
         <View style={styles.cameraHeader}>
           <Text style={styles.cameraTitle}>
             Escanea el QR de entrada
           </Text>
+
           <Text style={styles.cameraSubtitle}>
             Apunta al código físico de la portería.
           </Text>
         </View>
+
         <View style={styles.cameraFooter}>
           {isProcessing ? (
             <ActivityIndicator
@@ -360,6 +433,7 @@ export default function TrekkingCheckInScreen() {
                 size={18}
                 color={C.white}
               />
+
               <Text style={styles.cancelText}>
                 Cancelar
               </Text>
@@ -369,9 +443,11 @@ export default function TrekkingCheckInScreen() {
       </SafeAreaView>
     );
   }
+
   // -------------------------------------------------------
   // SELECCIÓN DE EXCURSIÓN
   // -------------------------------------------------------
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
@@ -387,25 +463,32 @@ export default function TrekkingCheckInScreen() {
             size={24}
             color={C.lime}
           />
+
           <Text style={styles.backText}>
             Volver
           </Text>
         </Pressable>
+
         <Text style={styles.eyebrow}>
           HITO / CHECK-IN
         </Text>
+
         <Text style={styles.title}>
           Iniciar excursión
         </Text>
+
         <Text style={styles.description}>
           Selecciona tu excursión preparada
           y escanea el QR de entrada al
           llegar a la portería.
         </Text>
+
         {/* EXCURSIONES PREPARADAS */}
+
         <Text style={styles.sectionTitle}>
           Excursiones preparadas
         </Text>
+
         {isLoading ? (
           <ActivityIndicator color={C.lime} />
         ) : drafts.length === 0 ? (
@@ -415,9 +498,11 @@ export default function TrekkingCheckInScreen() {
               size={29}
               color={C.secondary}
             />
+
             <Text style={styles.emptyTitle}>
               No tienes excursiones preparadas
             </Text>
+
             <Text style={styles.emptyDescription}>
               Primero selecciona un sendero y
               guarda su preparación.
@@ -427,6 +512,7 @@ export default function TrekkingCheckInScreen() {
           drafts.map((draft) => {
             const selected =
               selectedDraftId === draft.local_id;
+
             return (
               <Pressable
                 key={draft.local_id}
@@ -445,14 +531,17 @@ export default function TrekkingCheckInScreen() {
                     color={C.lime}
                   />
                 </View>
+
                 <View style={styles.draftText}>
                   <Text style={styles.draftName}>
                     {getTrailName(draft.trail_id)}
                   </Text>
+
                   <Text style={styles.draftStatus}>
                     Preparada · GPS desactivado
                   </Text>
                 </View>
+
                 <Ionicons
                   name={
                     selected
@@ -468,24 +557,37 @@ export default function TrekkingCheckInScreen() {
             );
           })
         )}
+
         {/* INICIAR ESCANEO */}
+
         <Pressable
           style={[
             styles.primaryButton,
-            (!selectedDraftId || isDownloading) && styles.disabledButton,
+            (!selectedDraftId || isDownloading) &&
+              styles.disabledButton,
           ]}
-          disabled={!selectedDraftId || isDownloading}
+          disabled={
+            !selectedDraftId || isDownloading
+          }
           onPress={handleOpenCamera}
         >
           {isDownloading ? (
             <ActivityIndicator color={C.bg} />
           ) : (
-            <Ionicons name="qr-code-outline" size={21} color={C.bg} />
+            <Ionicons
+              name="qr-code-outline"
+              size={21}
+              color={C.bg}
+            />
           )}
+
           <Text style={styles.primaryButtonText}>
-            {isDownloading ? "Preparando datos..." : "Realizar Check-In"}
+            {isDownloading
+              ? "Preparando datos..."
+              : "Realizar Check-In"}
           </Text>
         </Pressable>
+
         <Text style={styles.bottomNote}>
           La preparación no inicia el trekking.
           La sesión comenzará únicamente después
@@ -495,18 +597,22 @@ export default function TrekkingCheckInScreen() {
     </SafeAreaView>
   );
 }
+
 // ---------------------------------------------------------
 // ESTILOS
 // ---------------------------------------------------------
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: C.bg,
   },
+
   content: {
     paddingHorizontal: 20,
     paddingBottom: 40,
   },
+
   backButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -514,11 +620,13 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 28,
   },
+
   backText: {
     color: C.lime,
     fontSize: 15,
     fontWeight: "600",
   },
+
   eyebrow: {
     color: C.lime,
     fontSize: 11,
@@ -526,24 +634,28 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
     marginBottom: 9,
   },
+
   title: {
     color: C.white,
     fontSize: 29,
     fontWeight: "800",
     marginBottom: 10,
   },
+
   description: {
     color: C.secondary,
     fontSize: 14,
     lineHeight: 22,
     marginBottom: 26,
   },
+
   sectionTitle: {
     color: C.white,
     fontSize: 19,
     fontWeight: "700",
     marginBottom: 14,
   },
+
   emptyCard: {
     alignItems: "center",
     backgroundColor: C.surface,
@@ -554,18 +666,21 @@ const styles = StyleSheet.create({
     marginBottom: 22,
     gap: 10,
   },
+
   emptyTitle: {
     color: C.white,
     fontSize: 14,
     fontWeight: "700",
     textAlign: "center",
   },
+
   emptyDescription: {
     color: C.secondary,
     fontSize: 12,
     lineHeight: 18,
     textAlign: "center",
   },
+
   draftCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -577,10 +692,12 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 10,
   },
+
   selectedCard: {
     borderColor: C.lime,
     backgroundColor: C.limeDim,
   },
+
   draftIcon: {
     width: 42,
     height: 42,
@@ -589,19 +706,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   draftText: {
     flex: 1,
   },
+
   draftName: {
     color: C.white,
     fontSize: 14,
     fontWeight: "700",
     marginBottom: 5,
   },
+
   draftStatus: {
     color: C.secondary,
     fontSize: 12,
   },
+
   primaryButton: {
     minHeight: 56,
     backgroundColor: C.lime,
@@ -613,14 +734,17 @@ const styles = StyleSheet.create({
     marginTop: 18,
     paddingHorizontal: 15,
   },
+
   primaryButtonText: {
     color: C.bg,
     fontSize: 15,
     fontWeight: "800",
   },
+
   disabledButton: {
     opacity: 0.4,
   },
+
   bottomNote: {
     textAlign: "center",
     color: C.secondary,
@@ -628,30 +752,36 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: 16,
   },
+
   cameraScreen: {
     flex: 1,
     backgroundColor: C.bg,
   },
+
   camera: {
     ...StyleSheet.absoluteFillObject,
   },
+
   cameraHeader: {
     backgroundColor: "rgba(11,12,13,0.85)",
     paddingHorizontal: 20,
     paddingVertical: 24,
   },
+
   cameraTitle: {
     color: C.white,
     fontSize: 22,
     fontWeight: "800",
     textAlign: "center",
   },
+
   cameraSubtitle: {
     color: C.secondary,
     fontSize: 13,
     textAlign: "center",
     marginTop: 8,
   },
+
   cameraFooter: {
     marginTop: "auto",
     backgroundColor: "rgba(11,12,13,0.85)",
@@ -659,6 +789,7 @@ const styles = StyleSheet.create({
     minHeight: 115,
     justifyContent: "center",
   },
+
   cancelButton: {
     minHeight: 49,
     backgroundColor: C.surface,
@@ -668,20 +799,24 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 9,
   },
+
   cancelText: {
     color: C.white,
     fontSize: 14,
     fontWeight: "700",
   },
+
   completedContainer: {
     flex: 1,
     justifyContent: "center",
     paddingHorizontal: 24,
     alignItems: "center",
   },
+
   successIcon: {
     marginBottom: 22,
   },
+
   completedTitle: {
     color: C.white,
     fontSize: 27,
@@ -689,12 +824,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     textAlign: "center",
   },
+
   completedDescription: {
     color: C.secondary,
     fontSize: 14,
     lineHeight: 22,
     textAlign: "center",
   },
+
   notice: {
     backgroundColor: C.limeDim,
     borderRadius: 14,
@@ -703,6 +840,7 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 25,
   },
+
   noticeText: {
     color: C.white,
     fontSize: 12,

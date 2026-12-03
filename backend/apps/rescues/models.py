@@ -2,7 +2,12 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from .models_audit import RescueAuditLog, RescueAuditAction
+from .models_audit import (
+    RescueAuditLog,
+    RescueAuditAction,
+    RescuePublicMessage,
+)
+
 from apps.trekkings.models import Trekking
 
 

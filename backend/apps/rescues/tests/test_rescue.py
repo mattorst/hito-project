@@ -9,6 +9,9 @@ from apps.parks.models import Park, Trail, TrailDifficulty, TrailStatus
 from apps.rescues.models import Rescue, RescueStatus
 from apps.trekkings.models import Trekking, TrekkingStatus
 
+from django.urls import reverse
+from rest_framework.test import APIClient
+
 
 class RescueModelTests(TestCase):
 
@@ -149,3 +152,61 @@ class RescueModelTests(TestCase):
         )
         with self.assertRaises(ValidationError):
             rescue.save()
+
+    def test_my_statuses_requires_authentication(self):
+        client = APIClient()
+        url = reverse("rescue-my-statuses")
+
+        response = client.get(url)
+
+        self.assertIn(response.status_code, (401, 403))
+
+    def test_my_statuses_owner_isolation_and_completion(self):
+        rescue = self.create_valid_rescue()
+        rescue.save()
+
+        client = APIClient()
+        url = reverse("rescue-my-statuses")
+
+        client.force_authenticate(user=self.user)
+        response = client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data["data"]), 1)
+
+        item = response.data["data"][0]
+
+        self.assertEqual(item["id"], rescue.pk)
+        self.assertEqual(
+            item["status"],
+            RescueStatus.ACTIVE,
+        )
+        self.assertIsNone(item["finished_at"])
+        self.assertNotIn("notes", item)
+
+        rescue.status = RescueStatus.COMPLETED
+        rescue.finished_at = timezone.now()
+        rescue.closed_reason = "Rescate finalizado."
+        rescue.save()
+
+        response = client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["data"][0]["status"],
+            RescueStatus.COMPLETED,
+        )
+        self.assertIsNotNone(
+            response.data["data"][0]["finished_at"]
+        )
+
+        other_user = CustomUser.objects.create_user(
+            username="rescue_other_user",
+            password="password123",
+        )
+
+        client.force_authenticate(user=other_user)
+        response = client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["data"], [])

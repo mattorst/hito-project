@@ -10,6 +10,7 @@ from .models_followup import (
     IncidentFollowUp,
     IncidentReviewStatus,
     IncidentAuditLog,
+    IncidentPublicMessage,
 )
 
 

@@ -19,6 +19,10 @@ import {
   syncPendingRescues,
 } from "./localRescueSync";
 
+import {
+  pullReportStatuses,
+} from "./reportStatusPull";
+
 // ---------------------------------------------------------
 // HITO — COORDINADOR AUTOMÁTICO OFFLINE-FIRST
 // ---------------------------------------------------------
@@ -28,7 +32,8 @@ export type SyncStage =
   | "rescues"
   | "checkpoints"
   | "tracking"
-  | "incidents";
+  | "incidents"
+  | "report-statuses";
 
 export interface SyncStageResult {
   stage: SyncStage;
@@ -317,6 +322,55 @@ async function executeSync(
 
     addStage(result, {
       stage: "incidents",
+      synchronized: 0,
+      failed: 1,
+      skipped: 0,
+      error: message,
+    });
+  }
+
+  // -------------------------------------------------------
+  // 6. RECIBIR ESTADOS DEL GUARDAPARQUE
+  // -------------------------------------------------------
+  //
+  // Consulta los estados de incidentes y rescates
+  // confirmados en Django y los guarda en SQLite.
+  //
+  // Se ejecuta después de las etapas de envío.
+  // No modifica las solicitudes ni cancelaciones
+  // locales de rescate.
+  // -------------------------------------------------------
+
+  if (!shouldContinue()) {
+    return result;
+  }
+
+  try {
+    const response = await pullReportStatuses(
+      ownerUserId,
+      shouldContinue,
+    );
+
+    addStage(result, {
+      stage: "report-statuses",
+      synchronized: response.saved,
+      failed: response.failed,
+      skipped: 0,
+      error:
+        response.errors.length > 0
+          ? response.errors.join(" | ")
+          : null,
+    });
+  } catch (error) {
+    const message = errorMessage(error);
+
+    console.warn(
+      "[Hito AutoSync] Error recibiendo estados:",
+      message,
+    );
+
+    addStage(result, {
+      stage: "report-statuses",
       synchronized: 0,
       failed: 1,
       skipped: 0,

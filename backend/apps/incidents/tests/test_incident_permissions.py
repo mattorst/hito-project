@@ -13,6 +13,12 @@ from apps.parks.models import Park, Trail
 from apps.trekkings.models import Trekking, TrekkingStatus
 
 
+from apps.incidents.models_followup import (
+    IncidentFollowUp,
+    IncidentReviewStatus,
+)
+
+
 class IncidentAPIPermissionTests(TestCase):
 
     def setUp(self):
@@ -92,3 +98,58 @@ class IncidentAPIPermissionTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Incident.objects.count(), 0)
+
+
+    def test_my_statuses_requires_authentication(self):
+        url = reverse("incident-my-statuses")
+
+        response = self.client.get(url)
+
+        self.assertIn(response.status_code, (401, 403))
+
+    def test_my_statuses_owner_isolation_and_review(self):
+        incident = Incident.objects.create(
+            trekking=self.trekking,
+            incident_type=IncidentType.choices[0][0],
+            description="Incidente para consultar estado.",
+            registered_at=timezone.now(),
+        )
+
+        follow_up = IncidentFollowUp.objects.create(
+            incident=incident,
+            status=IncidentReviewStatus.REVIEWING,
+            notes="Observación interna de prueba.",
+        )
+
+        url = reverse("incident-my-statuses")
+
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data["data"]), 1)
+
+        item = response.data["data"][0]
+
+        self.assertEqual(item["id"], incident.pk)
+        self.assertEqual(
+            item["status"],
+            IncidentReviewStatus.REVIEWING,
+        )
+        self.assertNotIn("notes", item)
+
+        follow_up.status = IncidentReviewStatus.RESOLVED
+        follow_up.save()
+
+        response = self.client.get(url)
+
+        self.assertEqual(
+            response.data["data"][0]["status"],
+            IncidentReviewStatus.RESOLVED,
+        )
+
+        self.client.force_authenticate(user=self.other_user)
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["data"], [])

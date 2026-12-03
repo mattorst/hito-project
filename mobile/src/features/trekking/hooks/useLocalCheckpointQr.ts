@@ -1,4 +1,3 @@
-
 import { useEffect, useRef } from "react";
 import { Alert } from "react-native";
 import { router } from "expo-router";
@@ -386,11 +385,20 @@ export function useLocalCheckpointQr(
 
                     [
                       {
-                        text: "Volver al inicio",
+                        text: "Ver resumen",
                         onPress: () => {
-                          router.replace(
-                            "/(protected)",
-                          );
+                          router.replace({
+                            pathname: "/trekking/summary",
+                            params: {
+                              localId: trekkingLocalId,
+                              trailId: String(
+                                activeLocalTrekking?.trekking.trail_id ?? "",
+                              ),
+                              startedAt:
+                                activeLocalTrekking?.trekking.started_at ?? "",
+                              finishedAt: result.completedAt,
+                            },
+                          });
                         },
                       },
                     ],
@@ -518,6 +526,7 @@ export function useLocalCheckpointQr(
     setScannedQr,
     setActiveLocalTrekking,
     setActiveTrekking,
+    activeLocalTrekking,
     stopTracking,
   ]);
 }

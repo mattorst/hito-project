@@ -2,6 +2,7 @@
 from django.urls import path
 
 from apps.rescues.sync_views import RescueSyncAPIView
+from apps.rescues.report_status_views import MyRescueStatusesAPIView
 
 from apps.rescues.views import (
     RescueCreateAPIView,
@@ -37,5 +38,12 @@ urlpatterns = [
         "rescues/sync/",
         RescueSyncAPIView.as_view(),
         name="rescue-sync",
+    ),
+
+    path(
+    "rescues/my-statuses/",
+    MyRescueStatusesAPIView.as_view(),
+    name="rescue-my-statuses",
+
     ),
 ]

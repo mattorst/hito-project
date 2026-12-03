@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   Share,
   StyleSheet,
@@ -19,8 +20,25 @@ import {
 } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
-import { getTrekkingById } from "@/features/trekking/services/trekkingService";
-import type { Trekking } from "@/features/trekking/types";
+import {
+  getTrekkingById,
+} from "@/features/trekking/services/trekkingService";
+
+import type {
+  Trekking,
+} from "@/features/trekking/types";
+
+import {
+  getDatabase,
+} from "@/features/trekking/storage/database";
+
+import {
+  useAuth,
+} from "@/features/auth/context/AuthContext";
+
+import {
+  getUserIdFromToken,
+} from "@/features/auth/utils/tokenIdentity";
 
 const COLORS = {
   bg: "#0B0C0D",
@@ -35,6 +53,24 @@ const COLORS = {
   limeBorder: "rgba(198,255,77,0.28)",
   black: "#0B0C0D",
 };
+
+// ---------------------------------------------------------
+// TIPOS PARA IDENTIFICAR EL TREKKING LOCAL
+// ---------------------------------------------------------
+
+interface LocalCompletedTrekkingRow {
+  local_id: string;
+  trail_id: number;
+  started_at: string;
+}
+
+interface LocalCheckOutRow {
+  occurred_at: string;
+}
+
+// ---------------------------------------------------------
+// BOTÓN VOLVER
+// ---------------------------------------------------------
 
 function BackButton() {
   return (
@@ -56,6 +92,10 @@ function BackButton() {
     </Pressable>
   );
 }
+
+// ---------------------------------------------------------
+// FORMATO DE FECHAS
+// ---------------------------------------------------------
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -85,6 +125,10 @@ function formatTime(value: string): string {
   });
 }
 
+// ---------------------------------------------------------
+// ILUSTRACIÓN ORIGINAL
+// ---------------------------------------------------------
+
 function MountainPosterArtwork() {
   return (
     <View style={styles.posterArtwork}>
@@ -111,6 +155,10 @@ function MountainPosterArtwork() {
     </View>
   );
 }
+
+// ---------------------------------------------------------
+// TARJETA DE CRONOLOGÍA ORIGINAL
+// ---------------------------------------------------------
 
 function TimelineCard({
   icon,
@@ -146,7 +194,8 @@ function TimelineCard({
       <Text
         style={[
           styles.timelineValue,
-          highlighted && styles.timelineValueHighlight,
+          highlighted &&
+            styles.timelineValueHighlight,
         ]}
       >
         {value}
@@ -161,11 +210,22 @@ function TimelineCard({
   );
 }
 
+// ---------------------------------------------------------
+// PANTALLA PRINCIPAL
+// ---------------------------------------------------------
+
 export default function TrekkingDetailScreen() {
   const { trekkingId } =
-    useLocalSearchParams<{ trekkingId: string }>();
+    useLocalSearchParams<{
+      trekkingId: string;
+    }>();
 
   const insets = useSafeAreaInsets();
+
+  const {
+    accessToken,
+    setLastCompletedTrekking,
+  } = useAuth();
 
   const [trekking, setTrekking] =
     useState<Trekking | null>(null);
@@ -176,61 +236,262 @@ export default function TrekkingDetailScreen() {
   const [error, setError] =
     useState<string | null>(null);
 
+  const [isSharing, setIsSharing] =
+    useState(false);
+
+  // -------------------------------------------------------
+  // CARGAR DETALLE DEL TREKKING
+  // -------------------------------------------------------
+
   useEffect(() => {
+    let active = true;
+
     async function fetchTrekkingDetail() {
-      if (!trekkingId) return;
+      if (!trekkingId) {
+        if (active) {
+          setError("No se identificó la excursión.");
+          setIsLoading(false);
+        }
+        return;
+      }
 
       try {
         setIsLoading(true);
         setError(null);
 
         const data = await getTrekkingById(
-          Number(trekkingId)
+          Number(trekkingId),
         );
 
-        setTrekking(data);
+        if (active) {
+          setTrekking(data);
+        }
       } catch (err) {
         console.error(
           "Error al cargar detalle del trekking:",
-          err
+          err,
         );
 
-        setError(
-          "No fue posible cargar el detalle del trekking."
-        );
+        if (active) {
+          setError(
+            "No fue posible cargar el detalle del trekking.",
+          );
+        }
       } finally {
-        setIsLoading(false);
+        if (active) {
+          setIsLoading(false);
+        }
       }
     }
 
-    fetchTrekkingDetail();
+    void fetchTrekkingDetail();
+
+    return () => {
+      active = false;
+    };
   }, [trekkingId]);
 
+  // -------------------------------------------------------
+  // COMPARTIR EXPEDICIÓN
+  // -------------------------------------------------------
+  // Para una excursión completada:
+  //
+  // 1. Buscar si existe el trekking local.
+  // 2. Recuperar su Check-Out real.
+  // 3. Abrir summary con los datos correspondientes.
+  // 4. Reutilizar la tarjeta transparente de Hito.
+  //
+  // Para una excursión activa conservamos el
+  // comportamiento original de compartir texto.
+  //
+  // No se modifica el GPS ni la base de datos.
+  // -------------------------------------------------------
+
   const handleShare = async () => {
-    if (!trekking) return;
+    if (!trekking || isSharing) {
+      return;
+    }
 
     const isCompletedShare =
-      trekking.status?.toUpperCase() === "COMPLETED";
+      trekking.status?.toUpperCase() ===
+      "COMPLETED";
+
+    if (!isCompletedShare) {
+      try {
+        await Share.share({
+          message:
+            `Estoy en ruta: trekking #${trekking.id} ` +
+            `en el Sendero #${trekking.trail}. 🥾`,
+        });
+      } catch (err) {
+        console.error(
+          "Error al compartir el trekking:",
+          err,
+        );
+      }
+
+      return;
+    }
+
+    if (!trekking.finished_at) {
+      Alert.alert(
+        "Datos incompletos",
+        "Esta excursión no tiene una fecha de finalización registrada.",
+      );
+      return;
+    }
+
+    setIsSharing(true);
 
     try {
-      await Share.share({
-        message: isCompletedShare
-          ? `Acabo de completar mi trekking #${trekking.id} en el Sendero #${trekking.trail}. ¡Otra cumbre en la lista! 🏔️`
-          : `Estoy en ruta: trekking #${trekking.id} en el Sendero #${trekking.trail}. 🥾`,
+      // Guardamos el trekking remoto para que la
+      // pantalla summary pueda utilizar sus datos
+      // si no existe una copia local disponible.
+
+      setLastCompletedTrekking(trekking);
+
+      // Identificar propietario sin mezclar datos
+      // entre cuentas diferentes.
+
+      const ownerUserId = accessToken
+        ? getUserIdFromToken(accessToken)
+        : null;
+
+      let localTrekking:
+        | LocalCompletedTrekkingRow
+        | null = null;
+
+      let localCheckOut:
+        | LocalCheckOutRow
+        | null = null;
+
+      if (ownerUserId) {
+        try {
+          const db = await getDatabase();
+
+          // Solo buscar un trekking local que
+          // ya esté asociado a este registro
+          // remoto y a la cuenta autenticada.
+
+          localTrekking =
+            await db.getFirstAsync<
+              LocalCompletedTrekkingRow
+            >(
+              `
+                SELECT
+                  local_id,
+                  trail_id,
+                  started_at
+                FROM local_trekkings
+                WHERE server_id = ?
+                  AND owner_user_id = ?
+                  AND status = 'COMPLETED'
+                  AND trail_id = ?
+                LIMIT 1;
+              `,
+              [
+                trekking.id,
+                ownerUserId,
+                trekking.trail,
+              ],
+            );
+
+          if (localTrekking) {
+            localCheckOut =
+              await db.getFirstAsync<
+                LocalCheckOutRow
+              >(
+                `
+                  SELECT occurred_at
+                  FROM local_checkpoint_events
+                  WHERE trekking_local_id = ?
+                    AND event_type = 'CHECK_OUT'
+                  ORDER BY occurred_at DESC
+                  LIMIT 1;
+                `,
+                [localTrekking.local_id],
+              );
+          }
+        } catch (lookupError) {
+          console.warn(
+            "[Hito Compartir] No se pudo consultar el registro local:",
+            lookupError,
+          );
+
+          localTrekking = null;
+          localCheckOut = null;
+        }
+      }
+
+         // ---------------------------------------------------
+      // CASO 1: EXISTE UNA EXCURSIÓN LOCAL COMPLETADA
+      // ---------------------------------------------------
+
+      if (
+        localTrekking &&
+        localCheckOut &&
+        Number.isFinite(
+          Date.parse(localTrekking.started_at),
+        ) &&
+        Number.isFinite(
+          Date.parse(localCheckOut.occurred_at),
+        ) &&
+        Date.parse(localCheckOut.occurred_at) >=
+          Date.parse(localTrekking.started_at)
+      ) {
+        router.push({
+          pathname: "/trekking/summary",
+          params: {
+            shareOnly: "1",
+            localId: localTrekking.local_id,
+            trailId: String(localTrekking.trail_id),
+            startedAt: localTrekking.started_at,
+            finishedAt: localCheckOut.occurred_at,
+          },
+        });
+
+        return;
+      }
+
+      // ---------------------------------------------------
+      // CASO 2: TREKKING REMOTO SIN REGISTRO LOCAL
+      // ---------------------------------------------------
+
+      router.push({
+        pathname: "/trekking/summary",
+        params: {
+          shareOnly: "1",
+        },
       });
     } catch (err) {
       console.error(
-        "Error al compartir el trekking:",
-        err
+        "[Hito Compartir] Error abriendo el resumen:",
+        err,
       );
+
+      Alert.alert(
+        "No se pudo compartir",
+        "No fue posible preparar el resumen de esta excursión.",
+      );
+    } finally {
+      setIsSharing(false);
     }
   };
+
+  // -------------------------------------------------------
+  // CARGANDO
+  // -------------------------------------------------------
 
   if (isLoading) {
     return (
       <SafeAreaView
         style={styles.center}
-        edges={["top", "left", "right", "bottom"]}
+        edges={[
+          "top",
+          "left",
+          "right",
+          "bottom",
+        ]}
       >
         <View style={styles.loadingIcon}>
           <Ionicons
@@ -252,11 +513,20 @@ export default function TrekkingDetailScreen() {
     );
   }
 
+  // -------------------------------------------------------
+  // ERROR
+  // -------------------------------------------------------
+
   if (error || !trekking) {
     return (
       <SafeAreaView
         style={styles.center}
-        edges={["top", "left", "right", "bottom"]}
+        edges={[
+          "top",
+          "left",
+          "right",
+          "bottom",
+        ]}
       >
         <View style={styles.topRowFixed}>
           <BackButton />
@@ -276,7 +546,8 @@ export default function TrekkingDetailScreen() {
           </Text>
 
           <Text style={styles.error}>
-            {error || "Trekking no encontrado."}
+            {error ||
+              "Trekking no encontrado."}
           </Text>
         </View>
       </SafeAreaView>
@@ -284,7 +555,12 @@ export default function TrekkingDetailScreen() {
   }
 
   const isCompleted =
-    trekking.status?.toUpperCase() === "COMPLETED";
+    trekking.status?.toUpperCase() ===
+    "COMPLETED";
+
+  // -------------------------------------------------------
+  // INTERFAZ ORIGINAL
+  // -------------------------------------------------------
 
   return (
     <SafeAreaView
@@ -294,7 +570,10 @@ export default function TrekkingDetailScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: 130 + insets.bottom },
+          {
+            paddingBottom:
+              130 + insets.bottom,
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -308,16 +587,24 @@ export default function TrekkingDetailScreen() {
               styles.roundButton,
               pressed && styles.pressed,
             ]}
-            onPress={handleShare}
+            onPress={() => void handleShare()}
+            disabled={isSharing}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Compartir expedición"
           >
-            <Ionicons
-              name="share-outline"
-              size={19}
-              color={COLORS.ink}
-            />
+            {isSharing ? (
+              <ActivityIndicator
+                size="small"
+                color={COLORS.lime}
+              />
+            ) : (
+              <Ionicons
+                name="share-outline"
+                size={19}
+                color={COLORS.ink}
+              />
+            )}
           </Pressable>
         </View>
 
@@ -428,7 +715,9 @@ export default function TrekkingDetailScreen() {
                 </Text>
 
                 <Text style={styles.posterBottomValue}>
-                  {formatDate(trekking.started_at)}
+                  {formatDate(
+                    trekking.started_at,
+                  )}
                 </Text>
               </View>
 
@@ -489,18 +778,22 @@ export default function TrekkingDetailScreen() {
           <TimelineCard
             icon="calendar-outline"
             label="Hora de inicio"
-            value={formatTime(trekking.started_at)}
-            date={formatDate(trekking.started_at)}
+            value={formatTime(
+              trekking.started_at,
+            )}
+            date={formatDate(
+              trekking.started_at,
+            )}
           />
 
           <TimelineCard
             icon="flag-outline"
             label="Retorno estimado"
             value={formatTime(
-              trekking.estimated_return_time
+              trekking.estimated_return_time,
             )}
             date={formatDate(
-              trekking.estimated_return_time
+              trekking.estimated_return_time,
             )}
           />
 
@@ -508,8 +801,12 @@ export default function TrekkingDetailScreen() {
             <TimelineCard
               icon="checkmark-done-outline"
               label="Finalizado el"
-              value={formatTime(trekking.finished_at)}
-              date={formatDate(trekking.finished_at)}
+              value={formatTime(
+                trekking.finished_at,
+              )}
+              date={formatDate(
+                trekking.finished_at,
+              )}
               highlighted
             />
           )}
@@ -561,16 +858,27 @@ export default function TrekkingDetailScreen() {
               styles.shareButton,
               pressed && styles.pressed,
             ]}
-            onPress={handleShare}
+            onPress={() => void handleShare()}
+            disabled={isSharing}
+            accessibilityRole="button"
           >
-            <Ionicons
-              name="share-outline"
-              size={19}
-              color={COLORS.black}
-            />
+            {isSharing ? (
+              <ActivityIndicator
+                size="small"
+                color={COLORS.black}
+              />
+            ) : (
+              <Ionicons
+                name="share-outline"
+                size={19}
+                color={COLORS.black}
+              />
+            )}
 
             <Text style={styles.shareButtonText}>
-              Compartir expedición
+              {isSharing
+                ? "Preparando..."
+                : "Compartir expedición"}
             </Text>
 
             <Ionicons
@@ -598,6 +906,10 @@ export default function TrekkingDetailScreen() {
     </SafeAreaView>
   );
 }
+
+// ---------------------------------------------------------
+// ESTILOS ORIGINALES
+// ---------------------------------------------------------
 
 const styles = StyleSheet.create({
   safeContainer: {

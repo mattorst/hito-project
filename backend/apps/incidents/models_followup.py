@@ -121,3 +121,47 @@ class IncidentAuditLog(models.Model):
             f"{self.previous_status} -> "
             f"{self.new_status}"
         )
+
+
+
+class IncidentPublicMessage(models.Model):
+    """
+    Mensaje enviado expresamente al excursionista.
+    Independiente de las observaciones internas
+    y de la auditoría operativa.
+    """
+
+    incident = models.ForeignKey(
+        "incidents.Incident",
+        on_delete=models.PROTECT,
+        related_name="public_messages",
+    )
+
+    message = models.TextField(
+        max_length=1000,
+    )
+
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="incident_public_messages",
+    )
+
+    author_username = models.CharField(
+        max_length=150,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        db_index=True,
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Mensaje al excursionista"
+        verbose_name_plural = "Mensajes al excursionista"
+
+    def __str__(self):
+        return f"Incidente #{self.incident_id} - Mensaje #{self.pk}"

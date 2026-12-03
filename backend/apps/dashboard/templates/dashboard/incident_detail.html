@@ -1,3 +1,4 @@
+
 {% extends "dashboard/base.html" %}
 {% load static %}
 {% block title %}Incidente #{{ incident.pk }} | Hito{% endblock %}
@@ -8,8 +9,9 @@
     .incident-detail {width:100%;min-width:0;}
     .incident-detail .detail-icon {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;}
     .incident-detail .svg-library {position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;}
+
     /* ENCABEZADO PRINCIPAL */
-    .detail-header {position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:190px;margin:-30px -30px 24px;padding:25px 30px;overflow:hidden;background:#090e11;border-bottom:1px solid rgba(255,255,255,.04);}
+    .detail-header {position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:190px;margin:-30px -30px 24px;overflow:hidden;padding:25px 30px;background:#090e11;border-bottom:1px solid rgba(255,255,255,.04);}
     .detail-landscape {position:absolute;top:0;right:0;bottom:0;width:min(65%,1000px);z-index:-2;overflow:hidden;pointer-events:none;}
     .detail-landscape img {display:block;width:100%;height:100%;object-fit:cover;object-position:center 60%;opacity:.85;filter:brightness(.70) saturate(.55);image-rendering:auto;}
     .detail-landscape::after {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#090e11 0%,rgba(9,14,17,.80) 25%,rgba(9,14,17,.45) 50%,rgba(9,14,17,.15) 75%,rgba(9,14,17,.05) 100%),linear-gradient(to top,rgba(9,14,17,.90),transparent 65%);pointer-events:none;}
@@ -23,16 +25,19 @@
     .detail-header h1 {margin:0 0 7px;color:#e1e8ed;font-size:clamp(27px,2.8vw,40px);font-weight:700;letter-spacing:-.8px;line-height:1.15;}
     .detail-header-description {margin:0;color:#9ca9b0;font-size:13px;line-height:1.6;}
     .detail-header-status {position:relative;z-index:1;flex-shrink:0;}
+
     /* ESTADOS DE ATENCIÓN */
     .incident-badge {display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #344349;border-radius:7px;background:#19252a;color:#b7c6ce;font-size:11px;font-weight:650;white-space:nowrap;}
     .incident-badge::before {content:"";width:7px;height:7px;flex-shrink:0;background:currentColor;border-radius:50%;}
     .incident-badge.pending {color:#facc20;border-color:rgba(250,204,32,.25);background:rgba(47,42,24,.92);}
     .incident-badge.reviewing {color:#70b7ff;border-color:rgba(65,159,255,.25);background:rgba(24,43,59,.92);}
     .incident-badge.resolved {color:#73dc7d;border-color:rgba(89,214,107,.25);background:rgba(28,52,36,.92);}
+
     /* MENSAJES DE DJANGO */
     .incident-message {display:flex;align-items:center;gap:10px;padding:13px 16px;margin-bottom:16px;border:1px solid rgba(98,211,107,.22);border-radius:9px;background:#182c20;color:#a9e6ad;font-size:13px;}
     .incident-message.error {background:#342020;border-color:rgba(255,118,81,.28);color:#ffaaaa;}
     .incident-message.warning {background:#302a1b;border-color:rgba(250,204,32,.25);color:#f1cb71;}
+
     /* TARJETAS DE INFORMACIÓN - COLORES ORIGINALES */
     .detail-stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:22px;}
     .detail-stat {--detail-color:#59d66b;--detail-glow:rgba(89,214,107,.12);position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:145px;padding:18px 20px 23px;overflow:hidden;background:radial-gradient(ellipse at 0% 0%,var(--detail-glow),transparent 70%),linear-gradient(145deg,#172226,#11181d);border:1px solid #29373c;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.17),inset 0 1px rgba(255,255,255,.025);transition:transform .2s,border-color .2s;}
@@ -47,6 +52,7 @@
     .detail-stat-label {margin-bottom:5px;color:#9ca9b0;font-size:12px;font-weight:500;}
     .detail-stat-value {color:#f0f4f6;font-size:18px;font-weight:650;line-height:1.4;overflow-wrap:anywhere;}
     .detail-stat-value.date {font-size:15px;font-variant-numeric:tabular-nums;}
+
     /* DISTRIBUCIÓN DE PANELES */
     .detail-grid {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;margin-bottom:20px;align-items:stretch;}
     .incident-section {display:flex;flex-direction:column;min-width:0;background:linear-gradient(150deg,#151f23,#11181c);border:1px solid #29373c;border-radius:15px;box-shadow:0 10px 25px rgba(0,0,0,.17);overflow:hidden;}
@@ -57,6 +63,7 @@
     .detail-section-copy h2 {margin:0 0 3px;color:#e8eef1;font-size:17px;font-weight:650;letter-spacing:-.25px;}
     .detail-section-copy p {margin:0;color:#9ca9b0;font-size:11px;}
     .detail-section-body {flex:1;min-width:0;padding:20px;}
+
     /* REPORTE ORIGINAL */
     .detail-information {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
     .detail-field {min-width:0;padding:13px 14px;background:rgba(8,16,19,.40);border:1px solid #29373c;border-radius:8px;}
@@ -72,6 +79,7 @@
     .incident-muted {color:#9ca9b0;font-size:12px;line-height:1.6;}
     .detail-protected {display:flex;align-items:flex-start;gap:9px;padding:12px;margin-top:16px;background:rgba(98,211,107,.055);border:1px solid rgba(98,211,107,.12);border-radius:8px;color:#9fc9a3;font-size:11px;line-height:1.6;}
     .detail-protected .detail-icon {width:17px;height:17px;color:#ffffff;}
+
     /* FOTOGRAFÍA DEL INCIDENTE */
     .detail-photo-link {position:relative;display:flex;align-items:center;justify-content:center;min-height:180px;background:#090e11;border:1px solid #29373c;border-radius:11px;overflow:hidden;}
     .incident-photo {display:block;width:100%;max-width:100%;max-height:420px;object-fit:contain;image-rendering:auto;transition:opacity .2s;}
@@ -83,12 +91,14 @@
     .detail-text-link {display:inline-flex;align-items:center;gap:5px;color:#ffffff;font-size:11px;font-weight:600;white-space:nowrap;}
     .detail-text-link .detail-icon {width:14px;height:14px;}
     .detail-text-link:hover {color:#ffffff;}
+
     /* ESTADOS VACÍOS */
     .detail-empty {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:230px;padding:24px;border:1px dashed #344349;border-radius:10px;background:#0e171b;text-align:center;}
     .detail-empty-icon {display:grid;place-items:center;width:58px;height:58px;margin-bottom:4px;color:#ffffff;background:#090e11;border:1px solid #34454d;border-radius:16px;}
     .detail-empty-icon .detail-icon {width:28px;height:28px;}
     .detail-empty h3 {margin:0;color:#dce6eb;font-size:15px;font-weight:600;}
     .detail-empty p {max-width:300px;margin:0;color:#92a3ad;font-size:12px;line-height:1.7;}
+
     /* MAPA LEAFLET - DISEÑO ORIGINAL */
     #incident-map {position:relative;isolation:isolate;width:100%;height:370px;border:1px solid #344349;border-radius:10px;overflow:hidden;z-index:0;background:#172820;color-scheme:light;}
     #incident-map .leaflet-tile,#incident-map .leaflet-pane img {max-width:none!important;max-height:none!important;}
@@ -108,6 +118,7 @@
     .detail-map-notice .detail-icon {width:16px;height:16px;color:#8faab8;}
     .incident-warning {color:#f0c76a;font-size:12px;line-height:1.6;}
     .incident-warning:empty {display:none;}
+
     /* FORMULARIO DE SEGUIMIENTO */
     .detail-form-intro {margin:0 0 20px;color:#a5b3bb;font-size:12px;line-height:1.7;}
     .detail-form {display:flex;flex-direction:column;gap:18px;}
@@ -124,11 +135,13 @@
     .detail-save {display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;width:100%;padding:12px 18px;background:#090e11;border:1px solid #34454d;border-radius:8px;color:#ffffff;font-size:13px;font-weight:650;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s;}
     .detail-save .detail-icon {width:18px;height:18px;}
     .detail-save:hover {background:#263238;border-color:#526269;box-shadow:none;}
+
     /* ÚLTIMA MODIFICACIÓN */
     .detail-last-update {display:flex;align-items:flex-start;gap:10px;padding:13px;margin-top:18px;border:1px solid #29373c;border-radius:8px;background:rgba(8,16,19,.40);}
     .detail-last-update .detail-icon {width:18px;height:18px;margin-top:2px;color:#ffffff;}
     .detail-last-update strong {display:block;margin-bottom:4px;color:#d1dce2;font-size:12px;font-weight:600;}
     .detail-last-update p {margin:0;color:#91a3ad;font-size:11px;line-height:1.6;}
+
     /* HISTORIAL DE AUDITORÍA */
     .detail-audit {margin-bottom:20px;}
     .detail-audit .detail-section-body {padding:0;}
@@ -154,10 +167,12 @@
     .incident-audit-content p:last-child {margin-bottom:0;}
     .detail-audit-empty {padding:35px 20px!important;color:#94a5af!important;text-align:center!important;}
     .detail-audit-empty .detail-icon {display:block;width:30px;height:30px;margin:0 auto 10px;color:#ffffff;}
+
     /* PIE DE PÁGINA */
     .detail-footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-top:15px;margin-top:22px;border-top:1px solid #202c30;color:#788b95;font-size:11px;}
     .detail-footer-info {display:inline-flex;align-items:center;gap:7px;}
     .detail-footer-info .detail-icon {width:15px;height:15px;color:#ffffff;}
+
     /* PROTECCIÓN DE LOS COLORES ORIGINALES */
     .incident-detail .detail-stat .detail-stat-icon svg {color:var(--detail-color)!important;}
     .incident-detail svg.detail-icon:where(:not(.detail-stat *,.leaflet-container *,.incident-message *,.detail-map-notice *)) {color:#ffffff!important;}
@@ -168,6 +183,7 @@
     .incident-detail :is(.detail-back,.detail-field a,.detail-text-link,.detail-save,.detail-photo-expand) {background:#090e11!important;color:#ffffff!important;border:1px solid #34454d!important;box-shadow:none;}
     .incident-detail :is(.detail-back,.detail-field a,.detail-text-link) {padding:7px 10px;border-radius:7px;}
     .incident-detail :is(.detail-back,.detail-field a,.detail-text-link,.detail-save,.detail-photo-link:hover .detail-photo-expand):hover {background:#263238!important;border-color:#526269!important;color:#ffffff!important;}
+
     /* RESPONSIVE */
     @media (min-width:1600px) {
         .detail-stat {min-height:165px;padding:22px;}
@@ -210,8 +226,10 @@
     }
 </style>
 {% endblock %}
+
 {% block content %}
 <div class="incident-detail">
+
     <!-- ICONOS -->
     <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <defs>
@@ -271,6 +289,7 @@
             </symbol>
         </defs>
     </svg>
+
     <!-- ENCABEZADO -->
     <section class="detail-header">
         <div class="detail-landscape" aria-hidden="true">
@@ -298,6 +317,7 @@
             {% endif %}
         </div>
     </section>
+
     <!-- MENSAJES -->
     {% if messages %}
         {% for message in messages %}
@@ -307,6 +327,7 @@
             </div>
         {% endfor %}
     {% endif %}
+
     <!-- INFORMACIÓN GENERAL -->
     <section class="detail-stats" aria-label="Información general del incidente">
         <article class="detail-stat">
@@ -338,6 +359,7 @@
             <strong class="detail-stat-value date">{{ incident.registered_at|date:"d/m/Y H:i:s" }}</strong>
         </article>
     </section>
+
     <!-- REPORTE Y FOTOGRAFÍA -->
     <div class="detail-grid">
         <section class="incident-section">
@@ -387,6 +409,7 @@
                 </div>
             </div>
         </section>
+
         <!-- FOTOGRAFÍA -->
         <section class="incident-section">
             <div class="detail-section-heading">
@@ -425,6 +448,7 @@
             </div>
         </section>
     </div>
+
     <!-- MAPA Y SEGUIMIENTO -->
     <div class="detail-grid">
         <section class="incident-section">
@@ -466,6 +490,7 @@
                 {% endif %}
             </div>
         </section>
+
         <!-- SEGUIMIENTO DEL GUARDAPARQUE -->
         <section class="incident-section">
             <div class="detail-section-heading">
@@ -528,6 +553,79 @@
             </div>
         </section>
     </div>
+
+    <!-- COMUNICACIÓN CON EL EXCURSIONISTA -->
+    <section class="incident-section" style="margin-bottom:20px;">
+        <div class="detail-section-heading">
+            <div class="detail-section-icon">
+                <svg class="detail-icon" aria-hidden="true">
+                    <use href="#detail-icon-document"/>
+                </svg>
+            </div>
+            <div class="detail-section-copy">
+                <h2>Mensajes para el excursionista</h2>
+                <p>Comunicación visible en Hito Mobile después de sincronizar.</p>
+            </div>
+        </div>
+        <div class="detail-section-body">
+            <p class="detail-form-intro">
+                Estos mensajes son para el excursionista.
+                Las observaciones internas no se comparten.
+            </p>
+
+            {% if perms.incidents.change_incidentfollowup %}
+            <form method="post" class="detail-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="send_public_message">
+
+                <div class="detail-form-field">
+                    <label for="incident-public-message">
+                        Mensaje para el excursionista
+                    </label>
+                    <textarea
+                        id="incident-public-message"
+                        name="message"
+                        minlength="5"
+                        maxlength="1000"
+                        required
+                        placeholder="Escribe un mensaje para el excursionista..."
+                    ></textarea>
+                </div>
+
+                <button type="submit" class="detail-save">
+                    <svg class="detail-icon" aria-hidden="true">
+                        <use href="#detail-icon-save"/>
+                    </svg>
+                    Registrar mensaje
+                </button>
+            </form>
+            {% endif %}
+
+            <div style="margin-top:22px;">
+                <h3 style="color:#e1e8ed;font-size:14px;margin-bottom:12px;">
+                    Historial de mensajes
+                </h3>
+
+                {% for item in public_messages %}
+                    <div class="detail-field" style="margin-bottom:10px;">
+                        <small>
+                            {{ item.created_at|date:"d/m/Y H:i" }}
+                            · {{ item.author_username }}
+                        </small>
+                        <div class="incident-description" style="min-height:0;">
+                            {{ item.message }}
+                        </div>
+                    </div>
+                {% empty %}
+                    <p class="incident-muted">
+                        Todavía no se han registrado mensajes
+                        para el excursionista.
+                    </p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
     <!-- HISTORIAL DE AUDITORÍA -->
     <section class="incident-section detail-audit">
         <div class="detail-section-heading">
@@ -613,6 +711,7 @@
             </div>
         </div>
     </section>
+
     <!-- PIE DE PÁGINA -->
     <footer class="detail-footer">
         <span>HITO · Sistema de seguridad y trazabilidad de trekking</span>
@@ -624,6 +723,7 @@
 </div>
 {{ incident_position|json_script:"incident-position-data" }}
 {% endblock %}
+
 {% block scripts %}
 {% if incident_position %}
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -632,12 +732,14 @@
         const mapElement = document.getElementById("incident-map");
         const dataElement = document.getElementById("incident-position-data");
         const warning = document.getElementById("incident-map-warning");
+
         if (!mapElement || !dataElement || typeof L === "undefined") {
             if (warning) {
                 warning.textContent = "No se pudo inicializar el mapa.";
             }
             return;
         }
+
         let position;
         try {
             position = JSON.parse(dataElement.textContent);
@@ -647,26 +749,32 @@
             }
             return;
         }
+
         if (!position || position.lat == null || position.lng == null || String(position.lat).trim() === "" || String(position.lng).trim() === "") {
             if (warning) {
                 warning.textContent = "No hay coordenadas disponibles.";
             }
             return;
         }
+
         const lat = Number(position.lat);
         const lng = Number(position.lng);
+
         if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
             if (warning) {
                 warning.textContent = "Coordenadas inválidas.";
             }
             return;
         }
+
         const map = L.map("incident-map").setView([lat, lng], 15);
+
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
             maxZoom: 19,
             attribution: "&copy; OpenStreetMap contributors",
             referrerPolicy: "strict-origin-when-cross-origin"
         }).addTo(map);
+
         const marker = L.circleMarker([lat, lng], {
             radius: 11,
             color: "#ffffff",
@@ -674,20 +782,27 @@
             fillColor: "#ff794d",
             fillOpacity: 1
         }).addTo(map);
+
         const popup = document.createElement("div");
+
         const title = document.createElement("strong");
         title.textContent = position.type;
         popup.appendChild(title);
+
         const description = document.createElement("p");
         description.textContent = "Ubicación registrada del incidente. No representa seguimiento GPS en vivo.";
         popup.appendChild(description);
+
         marker.bindPopup(popup).openPopup();
+
         requestAnimationFrame(function () {
             map.invalidateSize();
         });
+
         window.addEventListener("resize", function () {
             map.invalidateSize();
         });
+
         if (typeof ResizeObserver !== "undefined") {
             const observer = new ResizeObserver(function () {
                 map.invalidateSize();

@@ -1,4 +1,3 @@
-
 import React, {
   useCallback,
   useEffect,
@@ -12,9 +11,10 @@ import {
 
 import {
   ActivityIndicator,
-  FlatList,
+  Dimensions,
   Image,
   Modal,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,7 +22,10 @@ import {
   View,
 } from "react-native";
 
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
 import { useCheckpoints } from "@/features/parks/hooks/useCheckpoints";
@@ -56,6 +59,9 @@ const COLORS = {
   danger: "#FF453A",
   dangerBg: "rgba(255,69,58,0.15)",
 };
+
+const SCREEN_WIDTH = Dimensions.get("window").width;
+const SHEET_RADIUS = 28;
 
 // ---------------------------------------------------------
 // FORMATO DE DIFICULTAD Y ESTADO
@@ -104,6 +110,34 @@ const ENLADRILLADO_PHOTOS = [
   require("@/assets/images/enladrillado/e3.jpg"),
 ];
 
+const LAGUNA_ALTO_PHOTOS = [
+  require("@/assets/images/laguna-alto/l1.jpg"),
+  require("@/assets/images/laguna-alto/l2.jpg"),
+  require("@/assets/images/laguna-alto/l3.jpg"),
+];
+
+const EL_BOLSON_PHOTOS = [
+  require("@/assets/images/el-bolson/b1.png"),
+  require("@/assets/images/el-bolson/b2.jpg"),
+  require("@/assets/images/el-bolson/b3.jpg"),
+  require("@/assets/images/el-bolson/b4.jpg"),
+];
+
+const getTrailPhotos = (trailName?: string) => {
+  const name = (trailName ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (name.includes("bolson")) {
+    return EL_BOLSON_PHOTOS;
+  }
+  if (name.includes("laguna") && name.includes("alto")) {
+    return LAGUNA_ALTO_PHOTOS;
+  }
+  return ENLADRILLADO_PHOTOS;
+};
+
 // ---------------------------------------------------------
 // EQUIPAMIENTO
 // ---------------------------------------------------------
@@ -149,6 +183,7 @@ const EQUIPMENT_GRID: EquipmentItem[] = [
 const TRAIL_TIPS = [
   {
     id: "1",
+    number: "01",
     icon: "footsteps",
     title: "Calzado adecuado",
     description:
@@ -156,6 +191,7 @@ const TRAIL_TIPS = [
   },
   {
     id: "2",
+    number: "02",
     icon: "water",
     title: "Hidratación",
     description:
@@ -163,6 +199,7 @@ const TRAIL_TIPS = [
   },
   {
     id: "3",
+    number: "03",
     icon: "partly-sunny",
     title: "Protección solar",
     description:
@@ -170,12 +207,199 @@ const TRAIL_TIPS = [
   },
   {
     id: "4",
+    number: "04",
     icon: "medkit",
     title: "Seguridad Offline",
     description:
       "Asegúrate de llevar batería suficiente. El registro GPS funciona sin señal.",
   },
 ];
+
+// ---------------------------------------------------------
+// GALERÍA — estado local, aislado del padre
+//
+// activePhotoIndex vive aquí, no en la pantalla principal:
+// así el scroll horizontal nunca se reconstruye ni pierde
+// su posición mientras el usuario desliza.
+// ---------------------------------------------------------
+
+function TrailGallery({
+  photos,
+  onPhotoPress,
+}: {
+  photos: any[];
+  onPhotoPress: (photo: any) => void;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  return (
+    <View style={styles.hero}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onScroll={(event) => {
+          const x = event.nativeEvent.contentOffset.x;
+          const index = Math.round(x / SCREEN_WIDTH);
+          setActiveIndex(index);
+        }}
+        scrollEventThrottle={16}
+      >
+        {photos.map((photoSource, index) => (
+          <TouchableOpacity
+            key={index}
+            activeOpacity={0.92}
+            onPress={() => onPhotoPress(photoSource)}
+            style={styles.heroPhotoWrap}
+          >
+            <Image
+              source={photoSource}
+              style={styles.heroPhoto}
+              resizeMode="cover"
+            />
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {/* Desvanecido real en varias capas — sin corte duro */}
+      <View style={styles.heroFadeBand1} pointerEvents="none" />
+      <View style={styles.heroFadeBand2} pointerEvents="none" />
+      <View style={styles.heroFadeBand3} pointerEvents="none" />
+      <View style={styles.heroFadeBand4} pointerEvents="none" />
+
+      <View style={styles.heroBottomRow} pointerEvents="none">
+        <View style={styles.paginationDotsRow}>
+          {photos.map((_, index) => (
+            <View
+              key={index}
+              style={[
+                styles.dot,
+                activeIndex === index && styles.dotActive,
+              ]}
+            />
+          ))}
+        </View>
+
+        <View style={styles.heroHintPill}>
+          <Ionicons
+            name="scan-outline"
+            size={12}
+            color={COLORS.inkPrimary}
+            style={{ marginRight: 5 }}
+          />
+          <Text style={styles.heroHintText}>Ampliar</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------
+// TARJETA "PREPÁRATE" — equipamiento y tips con segmented control
+// ---------------------------------------------------------
+
+function PreparationCard() {
+  const [tab, setTab] = useState<"equipo" | "tips">("equipo");
+
+  return (
+    <View style={styles.sectionBlock}>
+      <View style={styles.prepHeaderRow}>
+        <Text style={styles.sectionHeader}>Prepárate</Text>
+
+        <View style={styles.segmented}>
+          <TouchableOpacity
+            onPress={() => setTab("equipo")}
+            style={[
+              styles.segmentedItem,
+              tab === "equipo" && styles.segmentedItemActive,
+            ]}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.segmentedText,
+                tab === "equipo" && styles.segmentedTextActive,
+              ]}
+            >
+              Equipo
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setTab("tips")}
+            style={[
+              styles.segmentedItem,
+              tab === "tips" && styles.segmentedItemActive,
+            ]}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.segmentedText,
+                tab === "tips" && styles.segmentedTextActive,
+              ]}
+            >
+              Tips
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {tab === "equipo" ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.equipRow}
+        >
+          {EQUIPMENT_GRID.map((item) => (
+            <View key={item.id} style={styles.equipChip}>
+              <Ionicons
+                name={item.icon}
+                size={16}
+                color={COLORS.lime}
+                style={{ marginRight: 10 }}
+              />
+
+              <View>
+                <Text style={styles.equipChipLabel}>
+                  {item.label}
+                </Text>
+                <Text style={styles.equipChipDetail}>
+                  {item.detail}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tipsRow}
+        >
+          {TRAIL_TIPS.map((tip) => (
+            <View key={tip.id} style={styles.tipCard}>
+              <Text style={styles.tipNumber}>{tip.number}</Text>
+
+              <Ionicons
+                name={tip.icon as keyof typeof Ionicons.glyphMap}
+                size={16}
+                color={COLORS.lime}
+                style={styles.tipIcon}
+              />
+
+              <Text style={styles.tipTitle}>{tip.title}</Text>
+
+              <Text style={styles.tipDescription}>
+                {tip.description}
+              </Text>
+            </View>
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
 
 // ---------------------------------------------------------
 // PANTALLA
@@ -189,6 +413,8 @@ export default function TrailDetailScreen() {
   const numericTrailId = trailId
     ? parseInt(trailId, 10)
     : 0;
+
+  const insets = useSafeAreaInsets();
 
   const [trail, setTrail] = useState<Trail | null>(null);
   const [park, setPark] = useState<Park | null>(null);
@@ -204,9 +430,6 @@ export default function TrailDetailScreen() {
 
   const [selectedPhoto, setSelectedPhoto] =
     useState<any | null>(null);
-
-  const [activePhotoIndex, setActivePhotoIndex] =
-    useState(0);
 
   const {
     checkpoints,
@@ -250,7 +473,7 @@ export default function TrailDetailScreen() {
   }, [loadTrail]);
 
   // -------------------------------------------------------
-  // NUEVO: CARGAR PARQUE Y HORARIOS
+  // CARGAR PARQUE Y HORARIOS
   // -------------------------------------------------------
 
   useEffect(() => {
@@ -298,6 +521,11 @@ export default function TrailDetailScreen() {
   const isLoading =
     isTrailLoading || isCheckpointsLoading;
 
+  const handleRefresh = useCallback(() => {
+    void loadTrail();
+    void reloadCheckpoints();
+  }, [loadTrail, reloadCheckpoints]);
+
   // -------------------------------------------------------
   // CARGANDO
   // -------------------------------------------------------
@@ -323,193 +551,178 @@ export default function TrailDetailScreen() {
   return (
     <SafeAreaView
       style={styles.container}
-      edges={["top", "left", "right"]}
+      edges={["left", "right"]}
     >
-      {/* NAVEGACIÓN */}
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: 120 + insets.bottom },
+        ]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isLoading}
+            onRefresh={handleRefresh}
+            tintColor={COLORS.lime}
+          />
+        }
+      >
+        {/* HERO — GALERÍA, con su propio estado */}
 
-      <View style={styles.navigationBar}>
+        <TrailGallery
+          key={trail?.id ?? "default"}
+          photos={getTrailPhotos(trail?.name)}
+          onPhotoPress={setSelectedPhoto}
+        />
+
+        {/* Botón de volver flotante — respeta notch/status bar */}
+
         <TouchableOpacity
           onPress={() => router.back()}
-          style={styles.backButton}
-          activeOpacity={0.7}
+          style={[
+            styles.heroBackButton,
+            { top: insets.top + 10 },
+          ]}
+          activeOpacity={0.8}
         >
           <Ionicons
             name="chevron-back"
-            size={24}
-            color={COLORS.lime}
+            size={22}
+            color={COLORS.inkPrimary}
           />
-
-          <Text style={styles.backText}>
-            Senderos
-          </Text>
         </TouchableOpacity>
-      </View>
 
-      <FlatList
-        data={checkpoints}
-        keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        refreshing={isLoading}
-        onRefresh={() => {
-          void loadTrail();
-          void reloadCheckpoints();
-        }}
+        {/* HOJA DE CONTENIDO — se monta sobre la foto */}
 
-        ListHeaderComponent={
-          <View>
-            {/* CABECERA */}
+        <View style={styles.sheet}>
+          <View style={styles.sheetGrabber} />
 
-            <View style={styles.titleContainer}>
-              <View style={styles.headerTopRow}>
-                <View style={styles.headerBadge}>
+          {/* TÍTULO + BADGES */}
+
+          <View style={styles.titleContainer}>
+            <Text
+              style={styles.mainTitle}
+              numberOfLines={2}
+            >
+              {trail?.name ?? "Detalle del Sendero"}
+            </Text>
+
+            <View style={styles.badgeRow}>
+              {trail?.difficulty && (
+                <View style={styles.badge}>
                   <Ionicons
-                    name="footsteps-sharp"
+                    name="fitness-outline"
                     size={13}
-                    color={COLORS.lime}
-                    style={{ marginRight: 6 }}
-                  />
-
-                  <Text style={styles.headerBadgeText}>
-                    RUTA DE SENDERISMO
-                  </Text>
-                </View>
-
-                <View style={styles.weatherWidget}>
-                  <Ionicons
-                    name="sunny"
-                    size={14}
-                    color="#FFD60A"
+                    color={COLORS.inkSecondary}
                     style={{ marginRight: 4 }}
                   />
 
-                  <Text style={styles.weatherText}>
-                    18°C · Despejado
+                  <Text style={styles.badgeText}>
+                    {formatDifficulty(trail.difficulty)}
                   </Text>
                 </View>
-              </View>
+              )}
 
-              <Text
-                style={styles.mainTitle}
-                numberOfLines={2}
-              >
-                {trail?.name ?? "Detalle del Sendero"}
-              </Text>
+              {trail?.status && (
+                <View
+                  style={[
+                    styles.badge,
+                    styles.badgeActive,
+                  ]}
+                >
+                  <View style={styles.activeDot} />
 
-              <View style={styles.badgeRow}>
-                {trail?.difficulty && (
-                  <View style={styles.badge}>
-                    <Ionicons
-                      name="fitness-outline"
-                      size={13}
-                      color={COLORS.inkSecondary}
-                      style={{ marginRight: 4 }}
-                    />
-
-                    <Text style={styles.badgeText}>
-                      {formatDifficulty(trail.difficulty)}
-                    </Text>
-                  </View>
-                )}
-
-                {trail?.status && (
-                  <View
+                  <Text
                     style={[
-                      styles.badge,
-                      styles.badgeActive,
+                      styles.badgeText,
+                      styles.badgeActiveText,
                     ]}
                   >
-                    <View style={styles.activeDot} />
+                    {formatStatus(trail.status)}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
 
-                    <Text
-                      style={[
-                        styles.badgeText,
-                        styles.badgeActiveText,
-                      ]}
-                    >
-                      {formatStatus(trail.status)}
-                    </Text>
-                  </View>
-                )}
+          {/* ESTADÍSTICAS */}
+
+          {trail && (
+            <View style={styles.statsBar}>
+              <View style={styles.statItem}>
+                <Ionicons
+                  name="map-outline"
+                  size={18}
+                  color={COLORS.lime}
+                />
+
+                <Text style={styles.statValue}>
+                  {trail.distance_km} km
+                </Text>
+
+                <Text style={styles.statLabel}>
+                  Distancia
+                </Text>
+              </View>
+
+              <View style={styles.statDivider} />
+
+              <View style={styles.statItem}>
+                <Ionicons
+                  name="time-outline"
+                  size={18}
+                  color={COLORS.lime}
+                />
+
+                <Text style={styles.statValue}>
+                  {trail.estimated_duration}
+                </Text>
+
+                <Text style={styles.statLabel}>
+                  Duración
+                </Text>
+              </View>
+
+              <View style={styles.statDivider} />
+
+              <View style={styles.statItem}>
+                <Ionicons
+                  name="trending-up-outline"
+                  size={18}
+                  color={COLORS.lime}
+                />
+
+                <Text style={styles.statValue}>
+                  {trail.max_altitude} m
+                </Text>
+
+                <Text style={styles.statLabel}>
+                  Altitud Máx
+                </Text>
               </View>
             </View>
+          )}
 
-            {/* GALERÍA */}
+          {/* DESCRIPCIÓN */}
 
+          {trail?.description && (
             <View style={styles.sectionBlock}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionHeader}>
-                  Galería en terreno
-                </Text>
+              <Text style={styles.sectionHeader}>
+                Acerca de la ruta
+              </Text>
 
-                <Text style={styles.sectionHeaderHint}>
-                  Toca para ampliar
-                </Text>
-              </View>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={
-                  styles.carouselContainer
-                }
-                decelerationRate="fast"
-                snapToInterval={292}
-                onScroll={(event) => {
-                  const x =
-                    event.nativeEvent.contentOffset.x;
-
-                  const index = Math.round(x / 292);
-
-                  setActivePhotoIndex(index);
-                }}
-                scrollEventThrottle={16}
-              >
-                {ENLADRILLADO_PHOTOS.map(
-                  (photoSource, index) => (
-                    <TouchableOpacity
-                      key={index}
-                      style={styles.photoCard}
-                      activeOpacity={0.88}
-                      onPress={() =>
-                        setSelectedPhoto(photoSource)
-                      }
-                    >
-                      <Image
-                        source={photoSource}
-                        style={styles.photoImage}
-                        resizeMode="cover"
-                      />
-
-                      <View style={styles.photoZoomBadge}>
-                        <Ionicons
-                          name="scan-outline"
-                          size={14}
-                          color="#FFFFFF"
-                        />
-                      </View>
-                    </TouchableOpacity>
-                  ),
-                )}
-              </ScrollView>
-
-              <View style={styles.paginationDotsRow}>
-                {ENLADRILLADO_PHOTOS.map(
-                  (_, index) => (
-                    <View
-                      key={index}
-                      style={[
-                        styles.dot,
-                        activePhotoIndex === index &&
-                          styles.dotActive,
-                      ]}
-                    />
-                  ),
-                )}
-              </View>
+              <Text style={styles.description}>
+                {trail.description}
+              </Text>
             </View>
+          )}
 
-            {/* MAPA */}
+          {/* MAPA */}
+
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionHeader}>
+              Mapa de la ruta
+            </Text>
 
             <View style={styles.mapCard}>
               <View style={styles.mapContainer}>
@@ -543,191 +756,20 @@ export default function TrailDetailScreen() {
               </View>
             </View>
 
-            {/* ESTADÍSTICAS */}
+            {/* CHECKPOINTS — tira compacta de referencia rápida,
+                sin duplicar el peso visual del mapa */}
 
-            {trail && (
-              <View style={styles.statsBar}>
-                <View style={styles.statItem}>
-                  <Ionicons
-                    name="map-outline"
-                    size={18}
-                    color={COLORS.lime}
-                  />
-
-                  <Text style={styles.statValue}>
-                    {trail.distance_km} km
-                  </Text>
-
-                  <Text style={styles.statLabel}>
-                    Distancia
-                  </Text>
-                </View>
-
-                <View style={styles.statDivider} />
-
-                <View style={styles.statItem}>
-                  <Ionicons
-                    name="time-outline"
-                    size={18}
-                    color={COLORS.lime}
-                  />
-
-                  <Text style={styles.statValue}>
-                    {trail.estimated_duration}
-                  </Text>
-
-                  <Text style={styles.statLabel}>
-                    Duración
-                  </Text>
-                </View>
-
-                <View style={styles.statDivider} />
-
-                <View style={styles.statItem}>
-                  <Ionicons
-                    name="trending-up-outline"
-                    size={18}
-                    color={COLORS.lime}
-                  />
-
-                  <Text style={styles.statValue}>
-                    {trail.max_altitude} m
-                  </Text>
-
-                  <Text style={styles.statLabel}>
-                    Altitud Máx
-                  </Text>
-                </View>
-              </View>
-            )}
-
-            {/* NUEVO: HORARIOS DEL PARQUE */}
-
-            <ParkScheduleCard
-              schedule={park}
-              isLoading={isParkLoading}
-            />
-
-            {/* EQUIPAMIENTO */}
-
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionHeader}>
-                Equipamiento recomendado
+            <View style={styles.checkpointStripHeader}>
+              <Text style={styles.checkpointStripTitle}>
+                Checkpoints en esta ruta
               </Text>
 
-              <View style={styles.equipGrid}>
-                {EQUIPMENT_GRID.map((item) => (
-                  <View
-                    key={item.id}
-                    style={styles.equipGridCard}
-                  >
-                    <View style={styles.equipIconWrap}>
-                      <Ionicons
-                        name={item.icon}
-                        size={18}
-                        color={COLORS.lime}
-                      />
-                    </View>
-
-                    <Text style={styles.equipTitle}>
-                      {item.label}
-                    </Text>
-
-                    <Text style={styles.equipSubtext}>
-                      {item.detail}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+              {checkpoints.length > 0 && (
+                <Text style={styles.checkpointStripCount}>
+                  {checkpoints.length}
+                </Text>
+              )}
             </View>
-
-            {/* DESCRIPCIÓN */}
-
-            {trail?.description && (
-              <View style={styles.sectionBlock}>
-                <Text style={styles.sectionHeader}>
-                  Acerca de la ruta
-                </Text>
-
-                <Text style={styles.description}>
-                  {trail.description}
-                </Text>
-              </View>
-            )}
-
-            {/* SEGURIDAD */}
-
-            <View style={styles.securityBanner}>
-              <View style={styles.securityIconWrap}>
-                <Ionicons
-                  name="shield-checkmark"
-                  size={22}
-                  color={COLORS.lime}
-                />
-              </View>
-
-              <View style={styles.securityTextWrap}>
-                <Text style={styles.securityTitle}>
-                  Sendero Monitoreado
-                </Text>
-
-                <Text style={styles.securitySubtitle}>
-                  Tu posición se registra en SQLite
-                  sin necesidad de Internet. Los datos
-                  pendientes se sincronizarán cuando
-                  exista conexión.
-                </Text>
-              </View>
-            </View>
-
-            {/* CONSEJOS */}
-
-            <View style={styles.sectionBlock}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionHeader}>
-                  Tips del Guardaparques
-                </Text>
-              </View>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={
-                  styles.tipsContainer
-                }
-              >
-                {TRAIL_TIPS.map((tip) => (
-                  <View
-                    key={tip.id}
-                    style={styles.tipCard}
-                  >
-                    <View style={styles.tipIconWrap}>
-                      <Ionicons
-                        name={
-                          tip.icon as keyof typeof Ionicons.glyphMap
-                        }
-                        size={18}
-                        color={COLORS.lime}
-                      />
-                    </View>
-
-                    <Text style={styles.tipTitle}>
-                      {tip.title}
-                    </Text>
-
-                    <Text style={styles.tipDescription}>
-                      {tip.description}
-                    </Text>
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
-
-            {/* CHECKPOINTS */}
-
-            <Text style={styles.sectionHeader}>
-              Checkpoints de Control
-            </Text>
 
             {checkpointsError && (
               <View style={styles.statusContainer}>
@@ -748,7 +790,7 @@ export default function TrailDetailScreen() {
                 <View style={styles.emptyContainer}>
                   <Ionicons
                     name="flag-outline"
-                    size={32}
+                    size={28}
                     color={COLORS.inkTertiary}
                     style={{ marginBottom: 6 }}
                   />
@@ -759,70 +801,103 @@ export default function TrailDetailScreen() {
                   </Text>
                 </View>
               )}
-          </View>
-        }
 
-        renderItem={({ item, index }) => (
-          <View style={styles.card}>
-            <View
-              style={styles.checkpointIndexContainer}
-            >
-              <Text
-                style={styles.checkpointIndexText}
+            {!checkpointsError && checkpoints.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.checkpointStrip}
               >
-                {index + 1}
-              </Text>
+                {checkpoints.map((item, index) => (
+                  <View key={item.id} style={styles.checkpointChip}>
+                    <View style={styles.checkpointChipTop}>
+                      <View style={styles.checkpointChipIndex}>
+                        <Text style={styles.checkpointChipIndexText}>
+                          {index + 1}
+                        </Text>
+                      </View>
+
+                      <Text
+                        style={styles.checkpointChipName}
+                        numberOfLines={1}
+                      >
+                        {item.name}
+                      </Text>
+                    </View>
+
+                    <View style={styles.checkpointChipTags}>
+                      <View style={styles.miniTag}>
+                        <Ionicons
+                          name="radio-outline"
+                          size={11}
+                          color={COLORS.lime}
+                          style={{ marginRight: 4 }}
+                        />
+
+                        <Text style={styles.miniTagText}>
+                          {item.radius_meters} m
+                        </Text>
+                      </View>
+
+                      <View style={styles.miniTag}>
+                        <Ionicons
+                          name="qr-code-outline"
+                          size={11}
+                          color={COLORS.inkSecondary}
+                          style={{ marginRight: 4 }}
+                        />
+
+                        <Text
+                          style={styles.miniTagText}
+                          numberOfLines={1}
+                        >
+                          {item.qr_identifier}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+
+          {/* HORARIOS DEL PARQUE */}
+
+          <ParkScheduleCard
+            schedule={park}
+            isLoading={isParkLoading}
+          />
+
+          {/* EQUIPAMIENTO + TIPS — tarjeta única con segmented control */}
+
+          <PreparationCard />
+
+          {/* SEGURIDAD */}
+
+          <View style={styles.securityBanner}>
+            <View style={styles.securityIconWrap}>
+              <Ionicons
+                name="shield-checkmark"
+                size={22}
+                color={COLORS.lime}
+              />
             </View>
 
-            <View style={styles.cardContent}>
-              <Text style={styles.name}>
-                {item.name}
+            <View style={styles.securityTextWrap}>
+              <Text style={styles.securityTitle}>
+                Sendero Monitoreado
               </Text>
 
-              <View style={styles.infoRow}>
-                <Ionicons
-                  name="location-sharp"
-                  size={13}
-                  color={COLORS.inkSecondary}
-                  style={{ marginRight: 4 }}
-                />
-
-                <Text style={styles.info}>
-                  {item.latitude}, {item.longitude}
-                </Text>
-              </View>
-
-              <View style={styles.infoGrid}>
-                <View style={styles.miniTag}>
-                  <Ionicons
-                    name="radio-outline"
-                    size={12}
-                    color={COLORS.lime}
-                    style={{ marginRight: 4 }}
-                  />
-
-                  <Text style={styles.miniTagText}>
-                    {item.radius_meters} m radio
-                  </Text>
-                </View>
-
-                <View style={styles.miniTag}>
-                  <Ionicons
-                    name="qr-code-outline"
-                    size={12}
-                    color={COLORS.inkSecondary}
-                    style={{ marginRight: 4 }}
-                  />
-
-                  <Text style={styles.miniTagText}>
-                    {item.qr_identifier}
-                  </Text>
-                </View>
-              </View>
+              <Text style={styles.securitySubtitle}>
+                Tu posición se registra en SQLite
+                sin necesidad de Internet. Los datos
+                pendientes se sincronizarán cuando
+                exista conexión.
+              </Text>
             </View>
           </View>
-        )}
-      />
+        </View>
+      </ScrollView>
 
       {/* MODAL FOTO */}
 
@@ -919,65 +994,142 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
-    paddingHorizontal: 16,
   },
   center: {
     justifyContent: "center",
     alignItems: "center",
   },
-  navigationBar: {
-    height: 44,
+  scrollContent: {
+    // El espacio inferior se calcula con insets.bottom en el ScrollView.
+  },
+
+  // --- HERO ---
+  hero: {
+    width: "100%",
+    height: 360,
+    backgroundColor: COLORS.surface,
+  },
+  heroPhotoWrap: {
+    width: SCREEN_WIDTH,
+    height: 360,
+  },
+  heroPhoto: {
+    width: "100%",
+    height: "100%",
+  },
+
+  // Desvanecido construido en bandas superpuestas: cada una más
+  // opaca y más baja que la anterior, simulando un degradado real
+  // sin depender de una librería de gradientes.
+  heroFadeBand1: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "55%",
+    backgroundColor: "rgba(11,12,13,0.10)",
+  },
+  heroFadeBand2: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "40%",
+    backgroundColor: "rgba(11,12,13,0.18)",
+  },
+  heroFadeBand3: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "26%",
+    backgroundColor: "rgba(11,12,13,0.30)",
+  },
+  heroFadeBand4: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: "14%",
+    backgroundColor: "rgba(11,12,13,0.46)",
+  },
+
+  heroBackButton: {
+    position: "absolute",
+    left: 16,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(11,12,13,0.55)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
     justifyContent: "center",
-    marginBottom: 4,
-  },
-  backButton: {
-    flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
-    marginLeft: -4,
+    zIndex: 5,
   },
-  backText: {
-    color: COLORS.lime,
-    fontSize: 16,
-    fontWeight: "600",
-    marginLeft: 2,
-  },
-  titleContainer: {
-    marginBottom: 20,
-  },
-  headerTopRow: {
+  heroBottomRow: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    bottom: SHEET_RADIUS + 14,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 6,
   },
-  headerBadge: {
+  paginationDotsRow: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 6,
   },
-  headerBadgeText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: COLORS.lime,
-    letterSpacing: 1.2,
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(255,255,255,0.4)",
   },
-  weatherWidget: {
+  dotActive: {
+    width: 18,
+    backgroundColor: COLORS.lime,
+  },
+  heroHintPill: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
+    backgroundColor: "rgba(11,12,13,0.55)",
     borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
+    borderColor: "rgba(255,255,255,0.15)",
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 12,
   },
-  weatherText: {
+  heroHintText: {
     fontSize: 11,
-    color: COLORS.inkSecondary,
     fontWeight: "600",
+    color: COLORS.inkPrimary,
+  },
+
+  // --- HOJA DE CONTENIDO (se monta sobre la foto) ---
+  sheet: {
+    marginTop: -SHEET_RADIUS,
+    backgroundColor: COLORS.background,
+    borderTopLeftRadius: SHEET_RADIUS,
+    borderTopRightRadius: SHEET_RADIUS,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+  },
+  sheetGrabber: {
+    alignSelf: "center",
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    marginBottom: 16,
+  },
+
+  titleContainer: {
+    marginBottom: 16,
   },
   mainTitle: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: "800",
     color: COLORS.inkPrimary,
     letterSpacing: -0.6,
@@ -1001,7 +1153,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
     color: COLORS.inkSecondary,
-    textTransform: "uppercase",
   },
   badgeActive: {
     backgroundColor: COLORS.limeBg,
@@ -1023,106 +1174,14 @@ const styles = StyleSheet.create({
     color: COLORS.inkSecondary,
     fontWeight: "500",
   },
-  listContent: {
-    paddingBottom: 40,
-  },
-  sectionHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  sectionHeaderHint: {
-    fontSize: 12,
-    color: COLORS.inkTertiary,
-    fontWeight: "500",
-  },
-  carouselContainer: {
-    paddingRight: 16,
-    gap: 12,
-    paddingVertical: 2,
-  },
-  photoCard: {
-    width: 280,
-    height: 165,
-    borderRadius: 18,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    overflow: "hidden",
-    position: "relative",
-  },
-  photoImage: {
-    width: "100%",
-    height: "100%",
-  },
-  photoZoomBadge: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    backgroundColor: "rgba(11,12,13,0.75)",
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.15)",
-  },
-  paginationDotsRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 10,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.surfaceBorder,
-  },
-  dotActive: {
-    width: 18,
-    backgroundColor: COLORS.lime,
-  },
-  mapCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    overflow: "hidden",
-  },
-  mapContainer: {
-    height: 220,
-    width: "100%",
-    position: "relative",
-  },
-  expandButton: {
-    position: "absolute",
-    bottom: 12,
-    right: 12,
-    flexDirection: "row",
-    backgroundColor: "rgba(11,12,13,0.85)",
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    alignItems: "center",
-  },
-  expandButtonText: {
-    color: COLORS.inkPrimary,
-    fontSize: 12,
-    fontWeight: "600",
-  },
+
+  // --- STATS ---
   statsBar: {
     flexDirection: "row",
     backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 16,
-    marginBottom: 20,
+    marginBottom: 22,
     borderWidth: 1,
     borderColor: COLORS.surfaceBorder,
     justifyContent: "space-around",
@@ -1149,50 +1208,49 @@ const styles = StyleSheet.create({
     height: 28,
     backgroundColor: COLORS.surfaceBorder,
   },
-  equipGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  equipGridCard: {
-    width: "48.5%",
+
+  // --- MAPA ---
+  mapCard: {
     backgroundColor: COLORS.surface,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: COLORS.surfaceBorder,
-    borderRadius: 16,
-    padding: 14,
+    overflow: "hidden",
+    marginBottom: 14,
   },
-  equipIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.limeBg,
-    justifyContent: "center",
+  mapContainer: {
+    height: 220,
+    width: "100%",
+    position: "relative",
+  },
+  expandButton: {
+    position: "absolute",
+    bottom: 12,
+    right: 12,
+    flexDirection: "row",
+    backgroundColor: "rgba(11,12,13,0.85)",
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
     alignItems: "center",
-    marginBottom: 10,
   },
-  equipTitle: {
-    fontSize: 14,
-    fontWeight: "700",
+  expandButtonText: {
     color: COLORS.inkPrimary,
-    marginBottom: 2,
-  },
-  equipSubtext: {
     fontSize: 12,
-    color: COLORS.inkSecondary,
-    fontWeight: "400",
-    lineHeight: 16,
+    fontWeight: "600",
   },
+
   sectionBlock: {
     marginBottom: 22,
   },
   sectionHeader: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "700",
     color: COLORS.inkPrimary,
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
     marginBottom: 10,
-    marginTop: 4,
   },
   description: {
     fontSize: 14,
@@ -1200,6 +1258,183 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: "400",
   },
+
+  // --- CHECKPOINTS: tira compacta bajo el mapa ---
+  checkpointStripHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  checkpointStripTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.inkSecondary,
+  },
+  checkpointStripCount: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: COLORS.lime,
+    backgroundColor: COLORS.limeBg,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  checkpointStrip: {
+    gap: 10,
+    paddingRight: 16,
+  },
+  checkpointChip: {
+    width: 176,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+    borderRadius: 14,
+    padding: 12,
+  },
+  checkpointChipTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 9,
+  },
+  checkpointChipIndex: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: COLORS.limeBg,
+    borderWidth: 1,
+    borderColor: "rgba(200,255,0,0.3)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 8,
+  },
+  checkpointChipIndexText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: COLORS.lime,
+  },
+  checkpointChipName: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.inkPrimary,
+    flex: 1,
+  },
+  checkpointChipTags: {
+    gap: 6,
+  },
+  miniTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.05)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    alignSelf: "flex-start",
+  },
+  miniTagText: {
+    fontSize: 11,
+    color: COLORS.inkSecondary,
+    fontWeight: "500",
+  },
+
+  // --- PREPÁRATE (segmented control) ---
+  prepHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  segmented: {
+    flexDirection: "row",
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+    borderRadius: 10,
+    padding: 3,
+  },
+  segmentedItem: {
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: 7,
+  },
+  segmentedItemActive: {
+    backgroundColor: COLORS.lime,
+  },
+  segmentedText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.inkSecondary,
+  },
+  segmentedTextActive: {
+    color: "#0B0C0D",
+  },
+
+  // --- Equipo: chips horizontales ---
+  equipRow: {
+    gap: 10,
+    paddingRight: 16,
+  },
+  equipChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    minWidth: 168,
+  },
+  equipChipLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.inkPrimary,
+  },
+  equipChipDetail: {
+    fontSize: 11,
+    color: COLORS.inkSecondary,
+    marginTop: 1,
+  },
+
+  // --- Tips: tarjetas con número fantasma ---
+  tipsRow: {
+    gap: 10,
+    paddingRight: 16,
+  },
+  tipCard: {
+    width: 168,
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+    overflow: "hidden",
+  },
+  tipNumber: {
+    position: "absolute",
+    top: -10,
+    right: 2,
+    fontSize: 46,
+    fontWeight: "800",
+    color: "rgba(255,255,255,0.045)",
+  },
+  tipIcon: {
+    marginBottom: 10,
+  },
+  tipTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.inkPrimary,
+    marginBottom: 4,
+  },
+  tipDescription: {
+    fontSize: 12,
+    color: COLORS.inkSecondary,
+    lineHeight: 16,
+  },
+
+  // --- SEGURIDAD ---
   securityBanner: {
     flexDirection: "row",
     backgroundColor: COLORS.surface,
@@ -1207,7 +1442,6 @@ const styles = StyleSheet.create({
     borderColor: "rgba(200,255,0,0.25)",
     borderRadius: 16,
     padding: 14,
-    marginBottom: 22,
     alignItems: "center",
   },
   securityIconWrap: {
@@ -1233,107 +1467,13 @@ const styles = StyleSheet.create({
     color: COLORS.inkSecondary,
     lineHeight: 17,
   },
-  tipsContainer: {
-    paddingRight: 16,
-    gap: 12,
-  },
-  tipCard: {
-    width: 190,
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-  },
-  tipIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: COLORS.limeBg,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  tipTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: COLORS.inkPrimary,
-    marginBottom: 4,
-  },
-  tipDescription: {
-    fontSize: 12,
-    color: COLORS.inkSecondary,
-    lineHeight: 16,
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  checkpointIndexContainer: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: COLORS.limeBg,
-    borderWidth: 1,
-    borderColor: "rgba(200,255,0,0.3)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
-  checkpointIndexText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.lime,
-  },
-  cardContent: {
-    flex: 1,
-  },
-  name: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: COLORS.inkPrimary,
-    marginBottom: 4,
-  },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 6,
-  },
-  info: {
-    color: COLORS.inkSecondary,
-    fontSize: 12,
-    fontWeight: "400",
-  },
-  infoGrid: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  miniTag: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.05)",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  miniTagText: {
-    fontSize: 11,
-    color: COLORS.inkSecondary,
-    fontWeight: "500",
-  },
+
   statusContainer: {
     flexDirection: "row",
     alignItems: "center",
     padding: 12,
     backgroundColor: COLORS.dangerBg,
     borderRadius: 12,
-    marginBottom: 16,
   },
   error: {
     color: COLORS.danger,
@@ -1343,9 +1483,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   emptyContainer: {
-    padding: 24,
+    padding: 20,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
   },
   emptyText: {
     fontSize: 13,
@@ -1353,6 +1497,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontWeight: "500",
   },
+
+  // --- MODALES ---
   modalContainer: {
     flex: 1,
     backgroundColor: COLORS.background,

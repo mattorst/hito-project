@@ -1640,6 +1640,89 @@
             </div>
         </section>
     </div>
+
+
+<!-- COMUNICACIÓN SOS CON EL EXCURSIONISTA -->
+<section class="rescue-section" style="margin-bottom:20px;">
+    <div class="rescue-section-heading">
+        <div class="rescue-section-icon">
+            <svg class="rescue-icon" aria-hidden="true">
+                <use href="#rd-icon-document"/>
+            </svg>
+        </div>
+
+        <div class="rescue-section-copy">
+            <h2>Mensajes para el excursionista</h2>
+            <p>
+                Actualizaciones que podrán consultarse
+                desde Hito Mobile.
+            </p>
+        </div>
+    </div>
+
+    <div class="rescue-section-body">
+        <p class="rescue-form-intro">
+            Escribe información destinada al excursionista.
+            Las observaciones internas y los motivos de
+            cierre no se compartirán automáticamente.
+        </p>
+
+        {% if perms.rescues.change_rescue %}
+        <form method="post" class="rescue-form">
+            {% csrf_token %}
+            <input
+                type="hidden"
+                name="action"
+                value="send_public_message"
+            >
+
+            <div class="rescue-form-field">
+                <label for="rescue-public-message">
+                    Mensaje para el excursionista
+                </label>
+                <textarea
+                    id="rescue-public-message"
+                    name="message"
+                    minlength="5"
+                    maxlength="1000"
+                    required
+                    placeholder="Escribe una actualización sobre la atención del SOS..."
+                ></textarea>
+            </div>
+
+            <button type="submit" class="rescue-save-button">
+                Registrar mensaje
+            </button>
+        </form>
+        {% endif %}
+
+        <div style="margin-top:22px;">
+            <h3 style="color:#e1e8ed;font-size:14px;margin-bottom:12px;">
+                Historial de mensajes
+            </h3>
+
+            {% for item in public_messages %}
+                <div class="rescue-field" style="margin-bottom:10px;">
+                    <small>
+                        {{ item.created_at|date:"d/m/Y H:i" }}
+                        · {{ item.author_username }}
+                    </small>
+
+                    <div style="color:#dfe7eb;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;">
+                        {{ item.message }}
+                    </div>
+                </div>
+            {% empty %}
+                <p class="rescue-muted">
+                    Todavía no se han registrado mensajes
+                    para el excursionista.
+                </p>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+
     <!-- HISTORIAL DE AUDITORÍA -->
     <section class="rescue-section rescue-audit">
         <div class="rescue-section-heading">

@@ -13,15 +13,20 @@ from apps.rescues.models import (
     Rescue,
     RescueStatus,
 )
+
 from apps.rescues.models_audit import (
     RescueAuditAction,
     RescueAuditLog,
+    RescuePublicMessage,
 )
+
+from .communication_forms import PublicMessageForm
 
 from .rescue_forms import (
     RescueCloseForm,
     RescueNotesForm,
 )
+
 from .views import staff_required
 
 
@@ -32,11 +37,16 @@ def rescue_detail(request, pk):
 
     Operaciones:
     - Consultar la solicitud
-    - Guardar observaciones
+    - Guardar observaciones internas
     - Completar o cancelar el rescate
+    - Enviar mensajes al excursionista
     - Consultar historial de auditoría
+    - Consultar historial de mensajes públicos
 
     No modifica el estado del trekking.
+
+    Los mensajes al excursionista se almacenan
+    independientemente de las observaciones internas.
     """
 
     rescue = get_object_or_404(
@@ -56,6 +66,10 @@ def rescue_detail(request, pk):
     )
 
     close_form = RescueCloseForm()
+
+    # =====================================
+    # GESTIÓN DE SOLICITUD SOS
+    # =====================================
 
     if request.method == "POST":
 
@@ -79,6 +93,7 @@ def rescue_detail(request, pk):
         if action not in (
             "save_notes",
             "close_rescue",
+            "send_public_message",
         ):
             messages.error(
                 request,
@@ -91,22 +106,78 @@ def rescue_detail(request, pk):
             )
 
         # =====================================
+        # MENSAJE PÚBLICO AL EXCURSIONISTA
+        # =====================================
+        # Independiente de las observaciones,
+        # auditoría y cierre de la solicitud SOS.
+        #
+        # Se permite registrar mensajes aunque
+        # el rescate ya esté cerrado.
+        #
+        # No implica que el excursionista ya
+        # haya recibido el mensaje: la app
+        # debe sincronizar con Django.
+
+        if action == "send_public_message":
+
+            public_form = PublicMessageForm(
+                request.POST
+            )
+
+            if public_form.is_valid():
+
+                RescuePublicMessage.objects.create(
+                    rescue=rescue,
+                    message=(
+                        public_form.cleaned_data["message"]
+                    ),
+                    author=request.user,
+                    author_username=(
+                        request.user.get_username()
+                    ),
+                )
+
+                messages.success(
+                    request,
+                    "Mensaje registrado para el "
+                    "excursionista. Estará disponible "
+                    "cuando su aplicación sincronice.",
+                )
+
+            else:
+                messages.error(
+                    request,
+                    "No se pudo registrar el mensaje. "
+                    "Debe contener entre 5 y "
+                    "1000 caracteres.",
+                )
+
+            return redirect(
+                "dashboard:rescue_detail",
+                pk=pk,
+            )
+
+        # =====================================
         # GUARDAR OBSERVACIONES
         # =====================================
 
         if action == "save_notes":
+
             notes_form = RescueNotesForm(
                 request.POST
             )
 
             if notes_form.is_valid():
+
                 with transaction.atomic():
+
                     locked = get_object_or_404(
                         Rescue.objects.select_for_update(),
                         pk=pk,
                     )
 
                     if locked.status != RescueStatus.ACTIVE:
+
                         messages.error(
                             request,
                             "El rescate ya está cerrado. "
@@ -114,6 +185,7 @@ def rescue_detail(request, pk):
                         )
 
                     else:
+
                         previous_notes = locked.notes or ""
 
                         new_notes = (
@@ -121,6 +193,7 @@ def rescue_detail(request, pk):
                         )
 
                         if previous_notes == new_notes:
+
                             messages.info(
                                 request,
                                 "No se detectaron cambios "
@@ -128,9 +201,11 @@ def rescue_detail(request, pk):
                             )
 
                         else:
+
                             previous_status = locked.status
 
                             locked.notes = new_notes
+
                             locked.save(
                                 update_fields=["notes"]
                             )
@@ -167,18 +242,22 @@ def rescue_detail(request, pk):
         # =====================================
 
         elif action == "close_rescue":
+
             close_form = RescueCloseForm(
                 request.POST
             )
 
             if close_form.is_valid():
+
                 with transaction.atomic():
+
                     locked = get_object_or_404(
                         Rescue.objects.select_for_update(),
                         pk=pk,
                     )
 
                     if locked.status != RescueStatus.ACTIVE:
+
                         messages.error(
                             request,
                             "La solicitud ya fue cerrada. "
@@ -186,6 +265,7 @@ def rescue_detail(request, pk):
                         )
 
                     else:
+
                         previous_status = locked.status
 
                         new_status = (
@@ -212,10 +292,13 @@ def rescue_detail(request, pk):
                         )
 
                         if new_status == RescueStatus.COMPLETED:
+
                             audit_action = (
                                 RescueAuditAction.COMPLETED
                             )
+
                         else:
+
                             audit_action = (
                                 RescueAuditAction.CANCELLED
                             )
@@ -256,6 +339,7 @@ def rescue_detail(request, pk):
         rescue.latitude is not None
         and rescue.longitude is not None
     ):
+
         rescue_position = {
             "lat": float(rescue.latitude),
             "lng": float(rescue.longitude),
@@ -268,7 +352,7 @@ def rescue_detail(request, pk):
         }
 
     # =====================================
-    # HISTORIAL DE AUDITORÍA
+    # HISTORIAL DE AUDITORÍA INTERNA
     # =====================================
 
     audit_logs = (
@@ -279,6 +363,24 @@ def rescue_detail(request, pk):
         .order_by("-created_at", "-id")
     )
 
+    # =====================================
+    # HISTORIAL DE MENSAJES PÚBLICOS
+    # =====================================
+    # Los mensajes destinados al excursionista
+    # no contienen automáticamente las notas
+    # ni los motivos de cierre del rescate.
+
+    public_messages = (
+        RescuePublicMessage.objects.filter(
+            rescue_id=pk
+        )
+        .order_by("-created_at", "-id")
+    )
+
+    # =====================================
+    # CONTEXTO DE LA PLANTILLA
+    # =====================================
+
     context = {
         "rescue": rescue,
         "notes_form": notes_form,
@@ -288,6 +390,7 @@ def rescue_detail(request, pk):
             rescue.status == RescueStatus.ACTIVE
         ),
         "audit_logs": audit_logs,
+        "public_messages": public_messages,
     }
 
     return render(

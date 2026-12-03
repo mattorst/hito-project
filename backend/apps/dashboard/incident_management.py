@@ -21,8 +21,10 @@ from apps.incidents.models_followup import (
     IncidentAuditLog,
     IncidentFollowUp,
     IncidentReviewStatus,
+    IncidentPublicMessage,
 )
 
+from .communication_forms import PublicMessageForm
 from .incident_forms import IncidentFollowUpForm
 from .views import staff_required
 
@@ -33,8 +35,13 @@ def incident_detail(request, pk):
     Detalle del reporte y seguimiento operativo.
 
     El incidente original no se modifica.
-    Solo se actualiza IncidentFollowUp
-    y se registra IncidentAuditLog.
+
+    El seguimiento interno utiliza IncidentFollowUp
+    y conserva su auditoría mediante IncidentAuditLog.
+
+    Los mensajes destinados al excursionista se
+    almacenan independientemente mediante
+    IncidentPublicMessage.
     """
 
     incident = get_object_or_404(
@@ -68,6 +75,10 @@ def incident_detail(request, pk):
         }
     )
 
+    # -----------------------------------------------------
+    # GESTIÓN DEL INCIDENTE
+    # -----------------------------------------------------
+
     if request.method == "POST":
 
         # =====================================
@@ -85,7 +96,62 @@ def incident_detail(request, pk):
                 "el seguimiento de incidentes."
             )
 
-        form = IncidentFollowUpForm(request.POST)
+        # =====================================
+        # MENSAJE PÚBLICO AL EXCURSIONISTA
+        # =====================================
+        # Esta operación no modifica el estado,
+        # las observaciones internas ni la auditoría
+        # del seguimiento.
+        #
+        # El mensaje se entrega a Hito Mobile
+        # cuando la aplicación sincroniza.
+
+        if request.POST.get("action") == "send_public_message":
+
+            public_form = PublicMessageForm(
+                request.POST
+            )
+
+            if public_form.is_valid():
+
+                IncidentPublicMessage.objects.create(
+                    incident=incident,
+                    message=(
+                        public_form.cleaned_data["message"]
+                    ),
+                    author=request.user,
+                    author_username=(
+                        request.user.get_username()
+                    ),
+                )
+
+                messages.success(
+                    request,
+                    "Mensaje registrado para el "
+                    "excursionista. Estará disponible "
+                    "cuando su aplicación sincronice.",
+                )
+
+            else:
+                messages.error(
+                    request,
+                    "No se pudo registrar el mensaje. "
+                    "Debe contener entre 5 y "
+                    "1000 caracteres.",
+                )
+
+            return redirect(
+                "dashboard:incident_detail",
+                pk=pk,
+            )
+
+        # =====================================
+        # SEGUIMIENTO INTERNO DEL INCIDENTE
+        # =====================================
+
+        form = IncidentFollowUpForm(
+            request.POST
+        )
 
         if form.is_valid():
             new_status = form.cleaned_data["status"]
@@ -98,6 +164,7 @@ def incident_detail(request, pk):
                 # Se bloquea la fila del incidente,
                 # incluso si aún no existe seguimiento.
                 # Así se serializa su creación.
+
                 locked_incident = get_object_or_404(
                     Incident.objects.select_for_update(),
                     pk=pk,
@@ -160,7 +227,10 @@ def incident_detail(request, pk):
                 pk=pk,
             )
 
-    # Refrescar el seguimiento si se guardó.
+    # -----------------------------------------------------
+    # ACTUALIZAR INFORMACIÓN DE SEGUIMIENTO
+    # -----------------------------------------------------
+
     follow_up = IncidentFollowUp.objects.filter(
         incident_id=pk
     ).select_related("updated_by").first()
@@ -170,6 +240,10 @@ def incident_detail(request, pk):
         if follow_up
         else IncidentReviewStatus.PENDING
     )
+
+    # -----------------------------------------------------
+    # POSICIÓN DEL INCIDENTE
+    # -----------------------------------------------------
 
     incident_position = None
 
@@ -184,6 +258,10 @@ def incident_detail(request, pk):
             "at": incident.registered_at.isoformat(),
         }
 
+    # -----------------------------------------------------
+    # HISTORIAL DE AUDITORÍA INTERNA
+    # -----------------------------------------------------
+
     audit_logs = (
         IncidentAuditLog.objects.filter(
             incident_id=pk
@@ -192,6 +270,23 @@ def incident_detail(request, pk):
         .order_by("-created_at", "-id")
     )
 
+    # -----------------------------------------------------
+    # MENSAJES PÚBLICOS AL EXCURSIONISTA
+    # -----------------------------------------------------
+    # Se muestran por separado del historial
+    # de observaciones internas.
+
+    public_messages = (
+        IncidentPublicMessage.objects.filter(
+            incident_id=pk
+        )
+        .order_by("-created_at", "-id")
+    )
+
+    # -----------------------------------------------------
+    # CONTEXTO DE LA PLANTILLA
+    # -----------------------------------------------------
+
     context = {
         "incident": incident,
         "follow_up": follow_up,
@@ -199,6 +294,7 @@ def incident_detail(request, pk):
         "form": form,
         "incident_position": incident_position,
         "audit_logs": audit_logs,
+        "public_messages": public_messages,
     }
 
     return render(

@@ -1306,6 +1306,19 @@ export default function ActiveTrekkingScreen() {
                   />
                 </View>
 
+                {/* ACCESO A ESTADOS Y MENSAJES DEL GUARDAPARQUE */}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Ver seguimiento de reportes"
+                  onPress={() => router.push("/trekking/report-statuses")}
+                  style={s.outlineButton}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
+                    <Ionicons name="chatbubbles-outline" size={19} color={C.lime} />
+                    <Text style={s.outlineText}>Seguimiento de incidentes y SOS</Text>
+                    <Ionicons name="chevron-forward" size={17} color={C.muted} />
+                  </View>
+                </Pressable>
               </>
             ) : (
               <View
