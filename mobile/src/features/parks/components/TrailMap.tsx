@@ -29,6 +29,13 @@ import type {
   TrackingCoordinate,
 } from "@/features/trekking/hooks/useTrackingTrack";
 
+export type TrailCoverageSegment = {
+  id: string;
+  coordinates: LatLng[];
+  operator: string;
+  technology: string;
+};
+
 export type TrailMapQrEvent = {
   checkpoint_id: number;
   event_type: string;
@@ -42,6 +49,9 @@ interface TrailMapProps {
   checkpointEvents?: TrailMapQrEvent[];
   focusRequest?: number;
   fitRequest?: number;
+  coverageSegments?: TrailCoverageSegment[];
+  onMapInteraction?: () => void;
+  coverageFitRequest?: number;
 }
 
 const C = {
@@ -263,6 +273,9 @@ export default function TrailMap({
   checkpointEvents = [],
   focusRequest = 0,
   fitRequest = 0,
+  coverageSegments = [],
+  onMapInteraction,
+  coverageFitRequest = 0,
 }: TrailMapProps) {
   const mapRef = useRef<MapView | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -270,6 +283,7 @@ export default function TrailMap({
   const fittedKey = useRef("");
   const lastFocus = useRef(focusRequest);
   const lastFit = useRef(fitRequest);
+  const lastCoverageFit = useRef(coverageFitRequest);
 
   const route = useMemo<LatLng[]>(
     () =>
@@ -459,6 +473,17 @@ const trackSegments = useMemo<LatLng[][]>(() => {
     fitTrail(true);
   }, [fitRequest, mapReady, bounds.length, fitTrail]);
 
+  useEffect(() => {
+    if (coverageFitRequest === lastCoverageFit.current || !mapReady || !mapRef.current || !coverageSegments.length) return;
+    lastCoverageFit.current = coverageFitRequest;
+    const coordinates = coverageSegments.flatMap((zone) => zone.coordinates);
+    if (coordinates.length < 2) return;
+    mapRef.current.fitToCoordinates(coordinates, {
+      edgePadding: { top: 155, right: 70, bottom: 210, left: 45 },
+      animated: true,
+    });
+  }, [coverageFitRequest, mapReady, coverageSegments]);
+
   if (bounds.length === 0 && !userCoordinate) {
     return (
       <View style={styles.empty}>
@@ -487,17 +512,43 @@ const trackSegments = useMemo<LatLng[][]>(() => {
       showsUserLocation={false}
       toolbarEnabled={false}
       onMapReady={() => setMapReady(true)}
+      onPress={onMapInteraction}
+      onPanDrag={onMapInteraction}
       initialRegion={{
         ...(bounds[0] ?? userCoordinate!),
         latitudeDelta: 0.035,
         longitudeDelta: 0.035,
       }}
     >
+      {/* Halo visual de cobertura histórica (ancho en pantalla, no radio geográfico).
+          Tanto la ruta planificada como el GPS se dibujan encima. */}
+      {coverageSegments.map((segment) => (
+        <React.Fragment key={segment.id}>
+          <Polyline
+            coordinates={segment.coordinates}
+            strokeColor="rgba(45,212,191,0.18)"
+            strokeWidth={28}
+            lineCap="round"
+            lineJoin="round"
+            zIndex={0}
+          />
+          <Polyline
+            coordinates={segment.coordinates}
+            strokeColor="rgba(45,212,191,0.78)"
+            strokeWidth={16}
+            lineCap="round"
+            lineJoin="round"
+            zIndex={1}
+          />
+        </React.Fragment>
+      ))}
+
       {/* RUTA PLANIFICADA */}
 
       {route.length >= 2 && (
         <>
           <Polyline
+            zIndex={2}
             coordinates={route}
             strokeColor="rgba(255,255,255,0.94)"
             strokeWidth={7}
@@ -505,6 +556,7 @@ const trackSegments = useMemo<LatLng[][]>(() => {
             lineJoin="round"
           />
           <Polyline
+            zIndex={2}
             coordinates={route}
             strokeColor="#464E50"
             strokeWidth={4}
@@ -520,6 +572,7 @@ const trackSegments = useMemo<LatLng[][]>(() => {
 {trackSegments.map((segment, index) => (
   <React.Fragment key={`gps-segment-${index}`}>
     <Polyline
+      zIndex={5}
       coordinates={segment}
       strokeColor="rgba(16,23,17,0.75)"
       strokeWidth={9}
@@ -528,6 +581,7 @@ const trackSegments = useMemo<LatLng[][]>(() => {
     />
 
     <Polyline
+      zIndex={5}
       coordinates={segment}
       strokeColor={C.lime}
       strokeWidth={5}

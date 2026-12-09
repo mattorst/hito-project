@@ -50,6 +50,8 @@ import { useTracking } from "@/features/trekking/hooks/useTracking";
 import { useTrackingTrack } from "@/features/trekking/hooks/useTrackingTrack";
 import { useLocalCheckpointQr } from "@/features/trekking/hooks/useLocalCheckpointQr";
 import { getDatabase } from "@/features/trekking/storage/database";
+import { coverageOperators, getTrailCoverage, type CoverageOperator } from "@/features/parks/services/coverageCatalog";
+import { useNetworkStatus } from "@/features/sync/hooks/useNetworkStatus";
 import TrailMap from "@/features/parks/components/TrailMap";
 import type {
   TrailMapQrEvent,
@@ -79,25 +81,31 @@ function CircleButton({
   icon,
   onPress,
   label,
+  active = false,
+  selected,
 }: {
   icon: Icon;
   onPress: () => void;
   label: string;
+  active?: boolean;
+  selected?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       style={({ pressed }) => [
         s.circleButton,
+        active && s.coverageButtonActive,
         pressed && s.pressed,
       ]}
     >
       <Ionicons
         name={icon}
         size={19}
-        color={C.ink}
+        color={active ? "#5EEAD4" : C.ink}
       />
     </Pressable>
   );
@@ -219,6 +227,12 @@ export default function ActiveTrekkingScreen() {
   const [trail, setTrail] =
     useState<Trail | null>(null);
 
+  const [showCoverage, setShowCoverage] = useState(false);
+  const [coveragePanelOpen, setCoveragePanelOpen] = useState(false);
+  const [coverageFitRequest, setCoverageFitRequest] = useState(0);
+  const [coverageOperator, setCoverageOperator] = useState<CoverageOperator | null>(null);
+  const network = useNetworkStatus();
+
   const [isFinishing, setIsFinishing] =
     useState(false);
 
@@ -278,6 +292,25 @@ export default function ActiveTrekkingScreen() {
     localTrekking?.local_id ??
     remoteTrekking?.id ??
     0;
+
+  const coverage = getTrailCoverage(activeTrailId);
+  const availableOperators = coverageOperators.filter((operator) =>
+    coverage?.segments.some((segment) => segment.operator === operator),
+  );
+  const selectedCoverageSegments = useMemo(
+    () => coverage?.segments.filter((segment) => segment.operator === coverageOperator) ?? [],
+    [coverage?.segments, coverageOperator],
+  );
+  const unavailableOperators = coverageOperators.filter((operator) => !availableOperators.includes(operator));
+  const connectivityLabel = !network.isConnected || network.isInternetReachable === false
+    ? "Sin Internet"
+    : network.isInternetReachable === true ? "Con Internet" : "Internet por verificar";
+
+  useEffect(() => {
+    setShowCoverage(false);
+    setCoveragePanelOpen(false);
+    setCoverageOperator(null);
+  }, [trackingId, activeTrailId]);
 
   const startedAt =
     localTrekking?.started_at ??
@@ -623,6 +656,7 @@ export default function ActiveTrekkingScreen() {
 
         onPanResponderRelease:
           (_event, gesture) => {
+            setCoveragePanelOpen(false);
             if (gesture.dy < -24) {
               setExpanded(true);
             } else if (gesture.dy > 24) {
@@ -971,6 +1005,9 @@ export default function ActiveTrekkingScreen() {
           }
           focusRequest={focusRequest}
           fitRequest={fitRequest}
+          coverageSegments={showCoverage ? selectedCoverageSegments : []}
+          coverageFitRequest={coverageFitRequest}
+          onMapInteraction={() => setCoveragePanelOpen(false)}
         />
       </View>
 
@@ -1032,7 +1069,26 @@ export default function ActiveTrekkingScreen() {
             </View>
 
             
-            <View style={{ width: 34, height: 34 }} />
+            <View accessible accessibilityLabel={connectivityLabel} style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name={network.isInternetReachable === true && network.isConnected ? "wifi" : network.isInternetReachable === null && network.isConnected ? "help-circle-outline" : "cloud-offline-outline"} size={20} color={network.isInternetReachable === true && network.isConnected ? C.lime : C.muted} />
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={coveragePanelOpen ? "Cerrar cobertura móvil" : "Abrir cobertura móvil"}
+              accessibilityState={{ selected: showCoverage, expanded: coveragePanelOpen }}
+              onPress={() => {
+                if (coveragePanelOpen) {
+                  setCoveragePanelOpen(false);
+                  return;
+                }
+                setExpanded(false);
+                setCoveragePanelOpen(true);
+              }}
+              style={({ pressed }) => [s.headerCoverage, (showCoverage || coveragePanelOpen) && s.coverageButtonActive, pressed && s.pressed]}
+            >
+              <Ionicons name="cellular-outline" size={20} color={showCoverage || coveragePanelOpen ? "#5EEAD4" : C.ink} />
+            </Pressable>
 
           </View>
 
@@ -1186,6 +1242,75 @@ export default function ActiveTrekkingScreen() {
           />
         </View>
 
+        {showCoverage && !coveragePanelOpen && coverageOperator && (
+          <View style={s.coverageSummary} pointerEvents="none">
+            <View style={s.coverageSwatch} />
+            <Text style={s.coverageSummaryText}>{coverageOperator} · 4G histórica</Text>
+            <Text style={s.coverageCaption}>SUBTEL dic. 2023</Text>
+          </View>
+        )}
+
+        {coveragePanelOpen && (
+          <ScrollView style={s.sheetScroller} contentContainerStyle={s.coveragePanel}
+            showsVerticalScrollIndicator={false} nestedScrollEnabled>
+            <View style={s.coverageHeading}>
+              <View style={s.coverageIcon}>
+                <Ionicons name="cellular-outline" size={20} color="#5EEAD4" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.coverageTitle}>Cobertura móvil</Text>
+                <Text style={s.coverageCaption}>4G histórica · SUBTEL dic. 2023</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Cerrar selector" hitSlop={8}
+                style={s.coverageClose} onPress={() => setCoveragePanelOpen(false)}>
+                <Ionicons name="close" size={21} color={C.muted} />
+              </Pressable>
+            </View>
+            {coverage && availableOperators.length > 0 ? (
+              <>
+                <View style={s.coverageOperators}>
+                  {availableOperators.map((operator) => {
+                    const selected = showCoverage && coverageOperator === operator;
+                    return (
+                      <Pressable key={operator} accessibilityRole="button" accessibilityState={{ selected }}
+                        onPress={() => { setCoverageOperator(operator); setShowCoverage(true); }}
+                        style={[s.coverageOption, selected && s.coverageButtonActive]}>
+                        <Text style={[s.coverageOptionText, selected && { color: "#5EEAD4" }]}>{operator}</Text>
+                        {selected && <Ionicons name="checkmark-circle" size={17} color="#5EEAD4" />}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={s.coverageLegend}>
+                  <View style={s.coverageSwatch} />
+                  <Text style={s.coverageText}>{showCoverage && coverageOperator ? "Tramos del sendero con cobertura histórica indicada" : "Selecciona tu operador para destacar sus tramos"}</Text>
+                </View>
+                {unavailableOperators.length > 0 && (
+                  <Text style={s.coverageCaption}>{unavailableOperators.join(" y ")}: sin tramos indicados en los datos consultados.</Text>
+                )}
+                {showCoverage && selectedCoverageSegments.length > 0 && (
+                  <View style={s.coverageActions}>
+                    <Pressable accessibilityRole="button" style={s.coverageLocate} onPress={() => {
+                      setCoveragePanelOpen(false);
+                      setCoverageFitRequest((v) => v + 1);
+                    }}>
+                      <Ionicons name="locate-outline" size={18} color="#5EEAD4" />
+                      <Text style={s.coverageLocateText}>Ver tramos</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" style={s.coverageHide} onPress={() => {
+                      setShowCoverage(false);
+                      setCoveragePanelOpen(false);
+                    }}>
+                      <Text style={s.coverageOptionText}>Ocultar</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </>
+            ) : <Text style={s.coverageText}>{coverage ? "No hay tramos indicados en los datos consultados." : "Sin información disponible para este sendero."}</Text>}
+            <Text style={s.coverageCaption}>Datos históricos referenciales. No garantizan señal actual ni envío de SOS. No abandones el sendero para buscar señal.</Text>
+          </ScrollView>
+        )}
+
         {/* BOTÓN ACCIONES */}
 
         <Pressable
@@ -1197,10 +1322,12 @@ export default function ActiveTrekkingScreen() {
           }
           onPress={() => {
             setPanel("actions");
-
-            setExpanded(
-              (v) => !v,
-            );
+            if (coveragePanelOpen) {
+              setCoveragePanelOpen(false);
+              setExpanded(true);
+            } else {
+              setExpanded((v) => !v);
+            }
           }}
           style={({ pressed }) => [
             s.actionsBar,
@@ -1230,7 +1357,7 @@ export default function ActiveTrekkingScreen() {
 
         {/* ACCIONES DESPLEGABLES */}
 
-        {expanded && (
+        {expanded && !coveragePanelOpen && (
           <ScrollView
             style={s.sheetScroller}
             contentContainerStyle={
@@ -1489,6 +1616,8 @@ const s = StyleSheet.create({
 
   topArea: {
     position: "absolute",
+    zIndex: 25,
+    elevation: 25,
     left: 14,
     right: 14,
   },
@@ -1614,7 +1743,36 @@ const s = StyleSheet.create({
     position: "absolute",
     right: 16,
     gap: 10,
+    alignItems: "flex-end",
   },
+
+  coverageButtonActive: {
+    backgroundColor: "rgba(17,94,89,0.85)",
+    borderColor: "#5EEAD4",
+  },
+  headerCoverage: {
+    width: 34, height: 34, borderRadius: 17, borderWidth: 1,
+    borderColor: C.line, backgroundColor: "rgba(255,255,255,0.06)",
+    alignItems: "center", justifyContent: "center", marginLeft: 2,
+  },
+  coveragePanel: { paddingTop: 12, paddingBottom: 10, gap: 10 },
+  coverageHeading: { flexDirection: "row", alignItems: "center", gap: 10 },
+  coverageIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(45,212,191,0.13)", alignItems: "center", justifyContent: "center" },
+  coverageClose: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  coverageOperators: { flexDirection: "row", gap: 8 },
+  coverageOption: { flex: 1, minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, backgroundColor: "rgba(255,255,255,0.04)" },
+  coverageOptionText: { color: C.ink, fontSize: 13, fontWeight: "600" },
+  coverageTitle: { color: C.ink, fontWeight: "700", fontSize: 16 },
+  coverageText: { color: C.muted, fontSize: 12, lineHeight: 17, flexShrink: 1 },
+  coverageCaption: { color: C.muted, fontSize: 11, lineHeight: 15 },
+  coverageLegend: { flexDirection: "row", alignItems: "center", gap: 9 },
+  coverageSwatch: { width: 26, height: 10, borderRadius: 5, backgroundColor: "rgba(45,212,191,0.65)", borderWidth: 2, borderColor: "rgba(94,234,212,0.35)" },
+  coverageSummary: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, paddingVertical: 9 },
+  coverageSummaryText: { color: "#5EEAD4", fontSize: 12, fontWeight: "600", flex: 1 },
+  coverageActions: { flexDirection: "row", gap: 8 },
+  coverageLocate: { flex: 1, minHeight: 40, borderRadius: 11, borderWidth: 1, borderColor: "rgba(94,234,212,0.45)", backgroundColor: "rgba(45,212,191,0.09)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
+  coverageLocateText: { color: "#5EEAD4", fontSize: 13, fontWeight: "700" },
+  coverageHide: { minHeight: 40, paddingHorizontal: 14, borderRadius: 11, borderWidth: 1, borderColor: C.line, justifyContent: "center" },
 
   circleButton: {
     width: 40,
