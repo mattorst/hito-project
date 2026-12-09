@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser
+from django.db import models
 
 class CustomUser(AbstractUser):
     """
@@ -10,3 +11,12 @@ class CustomUser(AbstractUser):
     """
 
     pass
+
+class RangerInvitation(models.Model):
+    email = models.EmailField()
+    token_digest = models.CharField(max_length=64, unique=True, editable=False)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    def __str__(self):
+        return self.email

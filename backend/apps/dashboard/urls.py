@@ -3,6 +3,7 @@ from django.contrib.auth.views import LogoutView
 from django.urls import path
 
 from . import views
+from .ranger_registration import register_ranger
 from . import rescue_management
 from . import incident_management
 from . import incident_listing
@@ -27,6 +28,8 @@ urlpatterns = [
         views.DashboardLoginView.as_view(),
         name="login",
     ),
+
+    path("registro/", register_ranger, name="register_ranger"),
 
     path(
         "logout/",

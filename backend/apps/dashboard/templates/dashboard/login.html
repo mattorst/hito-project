@@ -665,6 +665,23 @@
                         </div>
                         <div class="color-accent" aria-hidden="true"></div>
                         <span class="login-eyebrow">CENTRO DE OPERACIONES</span>
+                        {% if ranger_registration %}
+                        <h2>Crea tu cuenta.</h2>
+                        <p class="login-description">Acceso exclusivo mediante invitación de un administrador de Hito.</p>
+                        <form method="post" class="login-form">
+                            {% csrf_token %}
+                            {{ form.non_field_errors }}
+                            {% for field in form %}
+                            <div class="login-field">
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                <div class="input-container">{{ field }}</div>
+                                {% for error in field.errors %}<small role="alert" style="color:#ff9c98">{{ error }}</small>{% endfor %}
+                            </div>
+                            {% endfor %}
+                            <button type="submit" class="login-submit">Crear cuenta</button>
+                        </form>
+                        <a href="{% url 'dashboard:login' %}" style="display:block;margin-top:18px;color:var(--text)">Volver a iniciar sesión</a>
+                        {% else %}
                         <h2>Bienvenido.</h2>
                         <p class="login-description">Ingresa tus credenciales para acceder al panel de guardaparques.</p>
                         <!-- MENSAJE DE ERROR -->
@@ -719,6 +736,8 @@
                                 </svg>
                             </button>
                         </form>
+                        <a href="{% url 'dashboard:register_ranger' %}" style="display:block;margin-top:18px;color:var(--text)">Crear cuenta con invitación</a>
+                        {% endif %}
                         <!-- INFORMACIÓN DE SEGURIDAD -->
                         <div class="login-security">
                             <svg aria-hidden="true">
