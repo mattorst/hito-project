@@ -4,6 +4,8 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from django.core.cache import cache
+
 
 User = get_user_model()
 
@@ -11,6 +13,8 @@ User = get_user_model()
 class RegisterAPITests(APITestCase):
 
     def setUp(self):
+        cache.clear()
+        
         self.url = reverse("register")
         self.valid_data = {
             "username": "excursionista_prueba",
