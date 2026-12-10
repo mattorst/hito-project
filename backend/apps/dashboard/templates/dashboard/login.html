@@ -213,13 +213,14 @@
             width: 48px;
             height: 48px;
             color: var(--green);
-            background: rgba(98,211,107,.12);
+            background: transparent;
             border-radius: 13px;
         }
-        .brand-icon svg {
-            width: 30px;
-            height: 30px;
-            color: var(--green);
+        .brand-icon .hito-official-logo {
+            display: block;
+            width: 48px;
+            height: 48px;
+            object-fit: contain;
         }
         .brand-text {
             display: flex;
@@ -654,9 +655,7 @@
                         <!-- LOGOTIPO -->
                         <div class="login-brand">
                             <div class="brand-icon">
-                                <svg aria-hidden="true">
-                                    <use href="#icon-mountain"/>
-                                </svg>
+                                <img src="{% static 'dashboard/images/hito_logo.png' %}" alt="" width="48" height="48" class="hito-official-logo">
                             </div>
                             <div class="brand-text">
                                 <strong>HITO</strong>

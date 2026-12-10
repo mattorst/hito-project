@@ -7,12 +7,15 @@ from .ranger_registration import register_ranger
 from . import rescue_management
 from . import incident_management
 from . import incident_listing
+from . import notifications
 
 
 app_name = "dashboard"
 
 
 urlpatterns = [
+    path("notificaciones/", notifications.notification_feed, name="notification_feed"),
+    path("notificaciones/<str:kind>/<int:pk>/leer/", notifications.notification_read, name="notification_read"),
     # =====================================
     # DASHBOARD Y AUTENTICACIÓN
     # =====================================

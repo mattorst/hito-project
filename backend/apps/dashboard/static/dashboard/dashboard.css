@@ -145,11 +145,11 @@ body.hito-app {
     place-items: center;
     flex-shrink: 0;
 }
-.hito-brand-mark svg {
+.hito-brand-mark .hito-official-logo {
+    display: block;
     width: 44px;
     height: 44px;
-    fill: none;
-    stroke: currentColor;
+    object-fit: contain;
 }
 .hito-brand-copy {
     display: flex;
@@ -1576,3 +1576,84 @@ textarea:focus {
         transition: none !important;
     }
 }
+
+/* HITO | refinamiento premium del shell y del panel general */
+:root {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --sidebar-width: clamp(210px, 14vw, 248px);
+}
+.hito-sidebar { background: linear-gradient(165deg,#12191e,#0e1519 65%,#10181d); }
+.hito-brand { padding: 24px 20px 22px; min-height: 96px; gap: 11px; }
+.hito-brand-mark { width: 44px; height: 44px; border-radius: 13px; overflow: hidden; background: #10171b; }
+.hito-brand-mark .hito-official-logo { border-radius: 12px; }
+.hito-brand-copy strong { font-size: 25px; letter-spacing: -1px; }
+.hito-navigation { padding: 8px 12px; gap: 6px; }
+.hito-nav-link { gap: 12px; padding: 11px 13px; border-radius: 12px; }
+.hito-nav-link svg { width: 20px; height: 20px; stroke-width: 1.65; }
+.hito-nav-link.is-active, .hito-nav-link.is-active:hover { background: #c6ff4d; color: #18230c; border-color: transparent; box-shadow: none; }
+.hito-nav-link.is-active svg { color: #18230c; }
+.hito-sidebar-landscape { opacity: .72; bottom: 145px; }
+.hito-header-actions { margin: auto 12px 12px; padding: 0 12px; border: 1px solid #303a40; border-radius: 16px; background: rgba(24,33,39,.92); }
+.hito-user { padding: 14px 0; gap: 10px; }
+.hito-user-avatar, .hito-topbar-avatar { background: linear-gradient(140deg,#35404d,#242432); border-color: #45505b; color: #e4c6ff; }
+.hito-logout-form { padding: 7px 0; }
+.hito-logout-button { border-radius: 10px; }
+.hito-topbar { background: rgba(16,23,28,.94); backdrop-filter: blur(18px); padding-block: 10px; }
+.hito-topbar-title { color: #bfcbd1; }
+.hito-home .home-hero { min-height: 148px; padding-block: 24px; margin-bottom: 20px; }
+.hito-home .home-title { font-size: clamp(28px,2.6vw,40px); letter-spacing: -1.2px; }
+.hito-home .home-eyebrow { color: #c6ff4d; }
+.home-premium-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; align-items: start; }
+.home-premium-main, .home-operations { min-width: 0; }
+.hito-home .home-stats { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }
+.hito-home .home-stat { min-height: 148px; padding: 13px; border-radius: 17px; background: radial-gradient(ellipse at top left,var(--stat-glow),transparent 70%), #171f25; box-shadow: inset 0 1px rgba(255,255,255,.04); }
+.hito-home .home-stat:hover { transform: none; }
+.hito-home .home-stat-number { font-size: 34px; line-height: 1.15; letter-spacing: -1px; }
+.hito-home .home-stat-label { font-size: 12px; overflow-wrap: anywhere; }
+.hito-home .home-stat-caption { font-size: 11px; line-height: 1.4; }
+.hito-home .home-stat-icon { width: 34px; height: 34px; border-radius: 10px; margin-bottom: 8px; }
+.hito-home .home-stat-icon svg { width: 21px; height: 21px; }
+.hito-home .home-stat:nth-child(5) { --stat-color: #ff776e; --stat-glow: rgba(255,88,79,.10); }
+.hito-home .home-stat::after { display: none; }
+.hito-home .home-stat.is-alert { border-color: var(--stat-color); }
+.hito-home .home-bottom-grid { grid-template-columns: minmax(0,1fr); gap: 16px; }
+.hito-home .home-monitor, .hito-home .home-activity-card, .home-ops-card { border: 1px solid #303b42; border-radius: 18px; background: linear-gradient(145deg,#1c252c,#151d22); box-shadow: inset 0 1px rgba(255,255,255,.035),0 8px 24px #0002; }
+.hito-home .home-panel-heading { padding: 16px; }
+.hito-home .home-panel-icon { background: #253139; border-color: #37434b; border-radius: 12px; }
+.hito-home .home-monitor-cover { min-height: clamp(230px,24vw,370px); border-radius: 13px; }
+.hito-home .home-monitor-link { background: #c6ff4d; border-color: transparent; color: #17210c; border-radius: 11px; }
+.hito-home .home-monitor-link svg { color: inherit; }
+.hito-home .home-monitor-link:hover { background: #dcff91; color: #17210c; }
+.hito-home .home-tabbar { border-radius: 11px; background: #11191e; border-color: #303b42; }
+.hito-home .home-tabbar label { border-radius: 8px; }
+.hito-home .home-tile { padding: 12px 16px; }
+.hito-home .home-tile-icon { background: #263139; border-color: #38454e; border-radius: 10px; }
+.hito-home .home-tile-grid { max-height: 330px; }
+.home-operations { display: grid; gap: 14px; }
+.home-ops-card { padding: 14px; min-width: 0; }
+.home-ops-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+.home-ops-heading h2 { margin: 0; font-size: 15px; letter-spacing: -.25px; font-weight: 650; }
+.home-ops-heading svg { width: 20px; height: 20px; color: #bfcbd3; flex-shrink: 0; }
+.home-ops-link, .home-preview-item { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 11px 8px; border-top: 1px solid #ffffff0b; color: #edf2f5; border-radius: 8px; }
+.home-ops-link:hover, .home-preview-item:hover { background: #ffffff08; color: #fff; }
+.home-ops-link > svg { width: 19px; height: 19px; flex: 0 0 19px; color: #a7b5bc; }
+.home-ops-link > span, .home-preview-copy { flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.home-ops-link small, .home-preview-copy small { display: block; color: #a9b6bf; font-size: 11px; margin-top: 3px; }
+.home-ops-link strong { font-size: 22px; font-weight: 650; }
+.home-ops-link.is-warning { color: #f7cc69; }
+.home-ops-link.is-danger { color: #ff837a; }
+.home-ops-link.is-warning > svg, .home-ops-link.is-danger > svg { color: inherit; }
+.home-ops-note { font-size: 11px; color: #a8b5be; margin: 6px 0 10px; }
+.home-preview-item { align-items: flex-start; }
+.home-preview-icon { flex: 0 0 33px; height: 33px; display: grid; place-items: center; background: #5c4a252e; color: #f8cd75; border-radius: 10px; font-size: 12px; font-weight: 700; }
+.home-preview-item.is-sos .home-preview-icon { color: #ff827a; background: #ff453a22; font-size: 10px; }
+.home-preview-copy strong { font-size: 12px; font-weight: 650; }
+.home-preview-unread { display: inline-block; margin-top: 5px; color: #c6ff4d; font-size: 11px; }
+.home-ops-button { width: 100%; padding: 10px; border: 1px solid #3c4951; border-radius: 10px; background: #202b32; color: #e6edf0; font-size: 12px; text-align: left; display: flex; justify-content: space-between; gap: 8px; }
+.home-ops-button:hover { background: #2b383f; }
+@media(min-width: 1550px) { .home-premium-layout { grid-template-columns: minmax(0,1fr) minmax(260px,24%); } }
+@media(max-width: 1549px) { .home-operations { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media(max-width: 1150px) { .hito-home .home-stats { grid-template-columns: repeat(3,minmax(0,1fr)); } .home-operations { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width: 650px) { .home-operations { grid-template-columns: 1fr; } .hito-home .home-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .hito-home .home-stat { min-height: 135px; } .hito-home .home-monitor-overlay { position: static; padding: 100px 12px 12px; } }
+@media(max-width: 350px) { .hito-home .home-stats { grid-template-columns: 1fr; } }
+@media(min-width:851px) { .hito-collapsed .hito-header-actions { margin-inline: 6px; padding-inline: 4px; } .hito-collapsed .hito-brand { padding-inline: 8px; } .hito-collapsed .hito-navigation { padding-inline: 8px; } }

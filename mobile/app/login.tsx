@@ -1,5 +1,5 @@
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -16,6 +16,8 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect } from "expo-router";
+import * as SecureStore from "expo-secure-store";
+import { getUserIdFromToken } from "@/features/auth/utils/tokenIdentity";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { register } from "@/features/auth/services/authService";
 
@@ -32,13 +34,14 @@ const COLORS = {
 };
 
 export default function LoginScreen() {
-  const { login, isLoading, isAuthenticated } = useAuth();
+  const { login, isLoading, isAuthenticated, accessToken, activeTrekking, activeLocalTrekking } = useAuth();
 
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
 
+  const [guideDestination, setGuideDestination] = useState<"/(protected)/guide" | "/(protected)" | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSignIn, setIsSignIn] = useState(true);
   const [focusedField, setFocusedField] = useState<string | null>(null);
@@ -61,8 +64,38 @@ export default function LoginScreen() {
     );
   };
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!isAuthenticated || !accessToken || isLoading) {
+      setGuideDestination(null);
+      return;
+    }
+    async function selectDestination() {
+      try {
+        // Never interrupt a trekking already in progress.
+        if (activeTrekking || activeLocalTrekking) {
+          if (!cancelled) setGuideDestination("/(protected)");
+          return;
+        }
+        const key = "hito_guide_seen_user_" + getUserIdFromToken(accessToken!);
+        const seen = await SecureStore.getItemAsync(key);
+        if (cancelled) return;
+        if (seen !== "1") {
+          await SecureStore.setItemAsync(key, "1");
+          if (!cancelled) setGuideDestination("/(protected)/guide");
+        } else {
+          setGuideDestination("/(protected)");
+        }
+      } catch {
+        if (!cancelled) setGuideDestination("/(protected)");
+      }
+    }
+    void selectDestination();
+    return () => { cancelled = true; };
+  }, [isAuthenticated, accessToken, isLoading, activeTrekking, activeLocalTrekking]);
+
   if (isAuthenticated) {
-    return <Redirect href="/(protected)" />;
+    return guideDestination && !isLoading ? <Redirect href={guideDestination} /> : null;
   }
 
   async function handleLogin() {
@@ -90,11 +123,6 @@ export default function LoginScreen() {
           username: username.trim().toLowerCase(),
           password,
         });
-
-        Alert.alert(
-          "Éxito",
-          "Inicio de sesión correcto."
-        );
       } else {
         if (!email.trim()) {
           Alert.alert(
@@ -121,7 +149,7 @@ export default function LoginScreen() {
 
         Alert.alert(
           "Cuenta creada",
-          "Tu cuenta se creó correctamente. Ahora puedes iniciar sesión."
+          "Tu cuenta se creó correctamente. Inicia sesión para conocer la guía de Hito."
         );
       }
     } catch (error) {

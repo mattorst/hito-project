@@ -676,6 +676,17 @@ export default function ProfileScreen() {
           />
         </View>
 
+        <Text style={styles.groupLabel}>AYUDA Y SEGURIDAD</Text>
+        <View style={styles.menuGroup}>
+          <MenuItem
+            icon="book-outline"
+            title="Manual de usuario"
+            subtitle="Guía del explorador · Disponible sin conexión"
+            onPress={() => router.push("/(protected)/guide")}
+            last
+          />
+        </View>
+
         {/* INFORMACIÓN PERSONAL */}
 
         <Text style={styles.groupLabel}>
