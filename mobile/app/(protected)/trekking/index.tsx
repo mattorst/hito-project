@@ -1,4 +1,3 @@
-
 import React, {
   useCallback,
   useEffect,
@@ -293,7 +292,13 @@ export default function ActiveTrekkingScreen() {
     remoteTrekking?.id ??
     0;
 
-  const coverage = getTrailCoverage(activeTrailId);
+  const coverage = getTrailCoverage(
+    activeTrailId,
+    trail?.id === activeTrailId ? trail.name : undefined,
+  );
+  const coverageSource = coverage ? `${coverage.source} · ${coverage.dataDate}` : "Sin datos disponibles";
+  const technologyFor = (operator: CoverageOperator) =>
+    [...new Set(coverage?.segments.filter((segment) => segment.operator === operator).map((segment) => segment.technology) ?? [])].join(" / ");
   const availableOperators = coverageOperators.filter((operator) =>
     coverage?.segments.some((segment) => segment.operator === operator),
   );
@@ -1245,8 +1250,8 @@ export default function ActiveTrekkingScreen() {
         {showCoverage && !coveragePanelOpen && coverageOperator && (
           <View style={s.coverageSummary} pointerEvents="none">
             <View style={s.coverageSwatch} />
-            <Text style={s.coverageSummaryText}>{coverageOperator} · 4G histórica</Text>
-            <Text style={s.coverageCaption}>SUBTEL dic. 2023</Text>
+            <Text style={s.coverageSummaryText}>{coverageOperator} · {technologyFor(coverageOperator)} referencial</Text>
+            <Text style={s.coverageCaption}>{coverageSource}</Text>
           </View>
         )}
 
@@ -1259,7 +1264,7 @@ export default function ActiveTrekkingScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.coverageTitle}>Cobertura móvil</Text>
-                <Text style={s.coverageCaption}>4G histórica · SUBTEL dic. 2023</Text>
+                <Text style={s.coverageCaption}>{coverageSource}</Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel="Cerrar selector" hitSlop={8}
                 style={s.coverageClose} onPress={() => setCoveragePanelOpen(false)}>
@@ -1275,7 +1280,7 @@ export default function ActiveTrekkingScreen() {
                       <Pressable key={operator} accessibilityRole="button" accessibilityState={{ selected }}
                         onPress={() => { setCoverageOperator(operator); setShowCoverage(true); }}
                         style={[s.coverageOption, selected && s.coverageButtonActive]}>
-                        <Text style={[s.coverageOptionText, selected && { color: "#5EEAD4" }]}>{operator}</Text>
+                        <Text style={[s.coverageOptionText, selected && { color: "#5EEAD4" }]}>{operator} · {technologyFor(operator)}</Text>
                         {selected && <Ionicons name="checkmark-circle" size={17} color="#5EEAD4" />}
                       </Pressable>
                     );
@@ -1307,7 +1312,7 @@ export default function ActiveTrekkingScreen() {
                 )}
               </>
             ) : <Text style={s.coverageText}>{coverage ? "No hay tramos indicados en los datos consultados." : "Sin información disponible para este sendero."}</Text>}
-            <Text style={s.coverageCaption}>Datos históricos referenciales. No garantizan señal actual ni envío de SOS. No abandones el sendero para buscar señal.</Text>
+            <Text style={s.coverageCaption}>Información geográfica referencial. No garantiza señal actual ni envío de SOS. No abandones el sendero para buscar señal.</Text>
           </ScrollView>
         )}
 
@@ -1759,8 +1764,8 @@ const s = StyleSheet.create({
   coverageHeading: { flexDirection: "row", alignItems: "center", gap: 10 },
   coverageIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(45,212,191,0.13)", alignItems: "center", justifyContent: "center" },
   coverageClose: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
-  coverageOperators: { flexDirection: "row", gap: 8 },
-  coverageOption: { flex: 1, minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, backgroundColor: "rgba(255,255,255,0.04)" },
+  coverageOperators: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  coverageOption: { flexBasis: "46%", flexGrow: 1, minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, backgroundColor: "rgba(255,255,255,0.04)" },
   coverageOptionText: { color: C.ink, fontSize: 13, fontWeight: "600" },
   coverageTitle: { color: C.ink, fontWeight: "700", fontSize: 16 },
   coverageText: { color: C.muted, fontSize: 12, lineHeight: 17, flexShrink: 1 },
