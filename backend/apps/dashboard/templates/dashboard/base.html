@@ -10,6 +10,8 @@
 
     <link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}">
 
+    <link rel="stylesheet" href="{% static 'dashboard/notifications.css' %}">
+    <link rel="stylesheet" href="{% static 'dashboard/premium-v2.css' %}?v=2">
     {% block head %}{% endblock %}
 </head>
 
@@ -116,20 +118,7 @@
 
             <span class="hito-brand-mark">
 
-                <svg viewBox="0 0 40 40" aria-hidden="true">
-
-                    <path d="M3 29L16 14L23 22L28 16L37 27"
-                          stroke-width="4"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"/>
-
-                    <circle cx="16"
-                            cy="29"
-                            r="2.5"
-                            fill="currentColor"
-                            stroke="none"/>
-
-                </svg>
+                <img src="{% static 'dashboard/images/hito_logo.png' %}" alt="" width="44" height="44" class="hito-official-logo">
 
             </span>
 
@@ -304,6 +293,18 @@
 
 
             <div class="hito-topbar-actions">
+                <div id="hito-notifications" data-feed="{% url 'dashboard:notification_feed' %}" data-read="{% url 'dashboard:notification_read' 'KIND' 0 %}" data-user="{{ request.user.pk }}">
+                    <button type="button" id="hn-bell" aria-label="Notificaciones" aria-expanded="false" aria-controls="hn-panel">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+                        <span id="hn-count" hidden>0</span>
+                    </button>
+                    <section id="hn-panel" hidden aria-label="Centro de notificaciones">
+                        <div class="hn-head"><strong>Notificaciones</strong><button type="button" id="hn-sound">Activar sonido</button></div>
+                        <p id="hn-status" role="status">Conectando…</p>
+                        <div id="hn-list"></div>
+                        <form hidden id="hn-csrf">{% csrf_token %}</form>
+                    </section>
+                </div>
 
                 <span class="hito-topbar-avatar"
                       title="{{ request.user.username }}">
@@ -407,6 +408,8 @@
         })();
     </script>
 
+    <div id="hn-toasts" aria-live="polite"></div>
+    <script src="{% static 'dashboard/notifications.js' %}" defer></script>
     {% block scripts %}{% endblock %}
 
 </body>

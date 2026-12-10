@@ -128,7 +128,7 @@ export async function getCheckpoints(
         },
       );
 
-    await cacheCheckpoints(response.data);
+    await cacheCheckpoints(response.data, trailId);
 
     return response.data;
   } catch (error) {

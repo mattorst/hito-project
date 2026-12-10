@@ -123,7 +123,19 @@ const EL_BOLSON_PHOTOS = [
   require("@/assets/images/el-bolson/b4.jpg"),
 ];
 
+const INACAP_PHOTOS = [
+  require("../../../../assets/demo/inacap/inacap-1.jpg"),
+  require("../../../../assets/demo/inacap/inacap-2.jpg"),
+  require("../../../../assets/demo/inacap/inacap-3.jpg"),
+];
+
+const isInacapDemoTrail = (trailName?: string) =>
+  (trailName ?? "").trim().toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") === "circuito academico - demo";
+
 const getTrailPhotos = (trailName?: string) => {
+  if (isInacapDemoTrail(trailName)) return INACAP_PHOTOS;
+
   const name = (trailName ?? "")
     .toLowerCase()
     .normalize("NFD")
@@ -518,6 +530,8 @@ export default function TrailDetailScreen() {
     };
   }, [trail?.park]);
 
+  const isDemo = isInacapDemoTrail(trail?.name);
+
   const isLoading =
     isTrailLoading || isCheckpointsLoading;
 
@@ -661,7 +675,7 @@ export default function TrailDetailScreen() {
                 </Text>
 
                 <Text style={styles.statLabel}>
-                  Distancia
+                  {isDemo ? "Ida y vuelta" : "Distancia"}
                 </Text>
               </View>
 
@@ -693,11 +707,11 @@ export default function TrailDetailScreen() {
                 />
 
                 <Text style={styles.statValue}>
-                  {trail.max_altitude} m
+                  {isDemo ? checkpoints.length : `${trail.max_altitude} m`}
                 </Text>
 
                 <Text style={styles.statLabel}>
-                  Altitud Máx
+                  {isDemo ? "Checkpoints" : "Altitud Máx"}
                 </Text>
               </View>
             </View>
@@ -863,14 +877,30 @@ export default function TrailDetailScreen() {
 
           {/* HORARIOS DEL PARQUE */}
 
-          <ParkScheduleCard
-            schedule={park}
-            isLoading={isParkLoading}
-          />
+          {isDemo ? (
+            <View style={styles.sectionBlock}>
+              <Text style={styles.sectionHeader}>Demostración académica</Text>
+              <View style={styles.checkpointChipDemo}>
+                <Text style={styles.description}>
+                  Circuito de prueba para la comisión evaluadora. No es un sendero de montaña ni un servicio real de rescate.
+                </Text>
+                <Text style={styles.sectionHeader}>Cómo realizar la prueba</Text>
+                <Text style={styles.description}>
+                  {"1. Ten a mano los cuatro códigos QR de la demostración.\n2. Escanea los QR 01, 02, 03 y 04 en orden.\n3. Para regresar, escanea 04, 03, 02 y 01.\n4. Los incidentes y SOS son exclusivamente de prueba. Si no tienes Internet, quedan pendientes hasta sincronizarse."}
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <>
+              <ParkScheduleCard
+                schedule={park}
+                isLoading={isParkLoading}
+              />
 
-          {/* EQUIPAMIENTO + TIPS — tarjeta única con segmented control */}
-
-          <PreparationCard />
+              {/* EQUIPAMIENTO + TIPS — tarjeta única con segmented control */}
+              <PreparationCard />
+            </>
+          )}
 
           {/* SEGURIDAD */}
 
@@ -885,7 +915,7 @@ export default function TrailDetailScreen() {
 
             <View style={styles.securityTextWrap}>
               <Text style={styles.securityTitle}>
-                Sendero Monitoreado
+                {isDemo ? "Monitoreo de prueba" : "Sendero Monitoreado"}
               </Text>
 
               <Text style={styles.securitySubtitle}>
@@ -1284,6 +1314,14 @@ const styles = StyleSheet.create({
   checkpointStrip: {
     gap: 10,
     paddingRight: 16,
+  },
+  checkpointChipDemo: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+    borderRadius: 16,
+    padding: 16,
+    gap: 10,
   },
   checkpointChip: {
     width: 176,

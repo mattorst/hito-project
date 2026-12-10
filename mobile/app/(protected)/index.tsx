@@ -64,6 +64,12 @@ const DEFAULT_ASSET = {
 
 function getParkAsset(park: Park) {
   const name = park.name.toLowerCase();
+  if (name.includes("inacap")) {
+    return {
+      image: require("../../assets/demo/inacap/inacap-cover.jpg"),
+      region: "Región del Maule",
+    };
+  }
   if (name.includes("lircay")) return PARK_ASSETS["2"];
   if (name.includes("radal") || name.includes("siete tazas")) return RADAL_ASSET;
   if (name.includes("paine")) return PARK_ASSETS["1"];

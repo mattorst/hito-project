@@ -224,6 +224,78 @@
     @media (prefers-reduced-motion:reduce) {
         .incident-detail *,.incident-detail *::before,.incident-detail *::after {animation:none!important;transition:none!important;}
     }
+
+    /* Operational workspace: shared layout for incident and rescue detail. */
+    .detail-header {min-height:124px;margin-bottom:16px;padding-top:18px;padding-bottom:18px;}
+    .detail-header h1 {font-size:clamp(23px,2.3vw,32px);}
+    .detail-back {margin-bottom:8px;}
+    .detail-stats {gap:0;padding:4px 0;background:#141e23;border:1px solid #29373c;border-radius:12px;margin-bottom:16px;}
+    .detail-stat {min-height:0;padding:13px 16px;background:none;border:0;border-radius:0;box-shadow:none;display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:10px;align-content:center;align-items:center;}
+    .detail-stat:not(:last-child) {border-right:1px solid #29373c;}
+    .detail-stat::before,.detail-stat::after {display:none;}
+    .detail-stat:hover {transform:none;}
+    .detail-stat-icon {grid-row:1 / 3;width:32px;height:32px;margin:0;border-radius:8px;}
+    .detail-stat-icon svg {width:18px;height:18px;}
+    .detail-stat-label {margin:0;font-size:11px;}
+    .detail-stat-value,.detail-stat-value.date {font-size:13px;line-height:1.5;}
+    .case-nav {display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:8px;background:#111a1f;border:1px solid #29373c;border-radius:10px;}
+    .case-nav a {padding:9px 13px;color:#bfccd3;font-size:12px;font-weight:600;border-radius:6px;}
+    .case-nav a:hover,.case-nav a:focus-visible {background:#26353b;color:#fff;}
+    .case-workspace {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:16px;margin-bottom:20px;}
+    .case-column {display:flex;flex-direction:column;gap:16px;min-width:0;}
+    .incident-section {background:#141e23;box-shadow:none;border-radius:12px;scroll-margin-top:92px;}
+    .detail-section-heading {padding:14px 16px;gap:10px;}
+    .detail-section-icon {width:34px;height:34px;border-radius:8px;}
+    .detail-section-copy h2 {font-size:15px;}
+    .detail-section-copy p {font-size:12px;line-height:1.5;}
+    .detail-section-body {padding:16px;}
+    .detail-information {gap:8px;}
+    .detail-field {padding:10px 12px;}
+    .detail-form-field textarea {min-height:110px;}
+    .detail-empty {min-height:120px;padding:16px;}
+    .detail-empty-icon {width:38px;height:38px;}
+    .case-workspace #case-gestion {border-top:2px solid #62d36b;}
+    .case-workspace #case-mensajes {border-top:2px solid #70b7ff;}
+    .case-workspace #case-gestion button[type="submit"],.case-workspace #case-mensajes button[type="submit"] {background:#203d30!important;color:#b5efbe!important;border:1px solid #416e4c!important;}
+    .case-workspace #case-gestion button[type="submit"]:hover,.case-workspace #case-mensajes button[type="submit"]:hover {background:#30573f!important;}
+    .case-workspace #case-cierre.is-active {border-color:#73434a;}
+    .case-workspace #case-cierre button[type="submit"] {background:#48262c!important;color:#ffd6d9!important;border:1px solid #98545c!important;}
+    .case-workspace #case-cierre button[type="submit"]:hover {background:#62343a!important;}
+    .case-nav a:focus-visible,.case-workspace button:focus-visible {outline:2px solid #8cdda0;outline-offset:3px;}
+    @media(max-width:1150px) {.detail-stat:nth-child(2) {border-right:0;} .detail-stat:nth-child(-n+2) {border-bottom:1px solid #29373c;}}
+    @media(max-width:1050px) {.case-workspace {grid-template-columns:minmax(0,1fr);} .case-column {display:contents;} #case-ubicacion {order:0;} #case-reporte {order:1;} #case-gestion {order:2;} #case-mensajes {order:3;} #case-cierre {order:4;} #case-foto {order:5;}}
+    @media(max-width:550px) {.detail-header {min-height:0;} .detail-stats {grid-template-columns:minmax(0,1fr);} .detail-stat:not(:last-child) {border-right:0;border-bottom:1px solid #29373c;} .case-nav a {padding:8px 10px;}}
+
+    /* Hito — refined dark workspace, inspired by iOS/macOS. */
+    .incident-detail {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;}
+    .detail-header {margin-bottom:20px;}
+    .detail-header h1 {letter-spacing:-.035em;font-weight:700;}
+    .detail-stats {background:linear-gradient(145deg,#1c282e,#131c21);border-color:rgba(220,240,245,.10);border-radius:18px;box-shadow:0 8px 24px #0002;}
+    .detail-stat {padding:16px;}
+    .detail-stat-icon {border-radius:10px;}
+    .case-nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:5px;border-radius:14px;background:rgba(24,34,40,.94);border:1px solid rgba(225,240,245,.10);box-shadow:0 4px 16px #0002;margin-bottom:20px;}
+    @supports (backdrop-filter:blur(16px)) {.case-nav {background:rgba(24,34,40,.78);backdrop-filter:blur(16px) saturate(140%);}}
+    .case-nav a {display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 6px;text-align:center;text-decoration:none;border-radius:10px;font-size:13px;transition:background .18s ease,color .18s ease,box-shadow .18s ease;}
+    .case-nav a[aria-current="location"] {background:#34434a;color:#f4f8fa;box-shadow:0 2px 6px #0003,inset 0 1px 0 #ffffff15;}
+    .case-workspace,.case-column {gap:20px;}
+    .incident-section {background:linear-gradient(155deg,#1b272d,#131d22 75%);border:1px solid rgba(220,240,245,.11);border-radius:18px;box-shadow:0 8px 24px #0002;scroll-margin-top:104px;min-width:0;}
+    .detail-section-heading {padding:18px 20px;gap:12px;border-bottom:1px solid #ffffff0c;}
+    .detail-section-icon {width:40px;height:40px;border-radius:12px;}
+    .detail-section-copy h2 {font-size:17px;letter-spacing:-.025em;font-weight:650;}
+    .detail-section-copy p {font-size:13px;color:#aebdc5;}
+    .detail-section-body {padding:20px;}
+    .detail-field {border-radius:12px;background:#10191e80;overflow-wrap:anywhere;}
+    .detail-form-field :is(textarea,select,input:not([type=hidden])) {border-radius:12px;background:#0e171c;border-color:#ffffff20;font-size:14px;}
+    .detail-form-field :is(textarea,select,input:not([type=hidden])):focus {outline:2px solid #9cdaa0;outline-offset:2px;}
+    .case-workspace button[type=submit] {border-radius:12px;min-height:44px;font-size:13px;font-weight:650;transition:background .18s ease,box-shadow .18s ease;}
+    .case-workspace #case-gestion,.case-workspace #case-mensajes {border-top-width:1px;}
+    .case-workspace #case-gestion {border-color:#62d36b38;}
+    .case-workspace #case-mensajes {border-color:#70b7ff35;}
+    #incident-map:not(:fullscreen) {height:clamp(310px,42vh,480px);border-radius:14px;}
+    .case-nav a:focus-visible {outline:2px solid #9cdaa0;outline-offset:2px;}
+    @media(max-width:1050px) {.case-nav {grid-template-columns:repeat(3,minmax(0,1fr));} .case-workspace,.case-column {gap:16px;}}
+    @media(max-width:550px) {.case-nav {grid-template-columns:repeat(2,minmax(0,1fr));} .detail-section-heading,.detail-section-body {padding:14px;} .detail-stat {padding:12px;} #incident-map:not(:fullscreen) {height:300px;}}
+    @media(prefers-reduced-motion:reduce) {.case-nav a,.case-workspace button {transition:none!important;}}
 </style>
 {% endblock %}
 
@@ -360,9 +432,55 @@
         </article>
     </section>
 
-    <!-- REPORTE Y FOTOGRAFÍA -->
-    <div class="detail-grid">
-        <section class="incident-section">
+    <nav class="case-nav" aria-label="Secciones del caso">
+        <a href="#case-ubicacion">Ubicación</a>
+        <a href="#case-reporte">Reporte</a>
+        <a href="#case-gestion">Atención</a>
+        <a href="#case-mensajes">Comunicación</a>
+        <a href="#case-auditoria">Auditoría</a>
+    </nav>
+    <div class="case-workspace">
+        <div class="case-column case-context">
+<section id="case-ubicacion" class="incident-section">
+            <div class="detail-section-heading">
+                <div class="detail-section-icon">
+                    <svg class="detail-icon" aria-hidden="true"><use href="#icon-location"/></svg>
+                </div>
+                <div class="detail-section-copy">
+                    <h2>Ubicación del incidente</h2>
+                    <p>Posición geográfica registrada en el reporte.</p>
+                </div>
+            </div>
+            <div class="detail-section-body">
+                {% if incident_position %}
+                    <div id="incident-map" role="region" aria-label="Mapa de ubicación del incidente"></div>
+                    <p id="incident-map-warning" class="incident-warning" role="status"></p>
+                    <div class="detail-coordinates">
+                        <div class="detail-coordinate">
+                            <small>LATITUD</small>
+                            <strong>{{ incident.latitude }}</strong>
+                        </div>
+                        <div class="detail-coordinate">
+                            <small>LONGITUD</small>
+                            <strong>{{ incident.longitude }}</strong>
+                        </div>
+                    </div>
+                    <div class="detail-map-notice">
+                        <svg class="detail-icon" aria-hidden="true"><use href="#detail-icon-info"/></svg>
+                        <span>La posición corresponde al reporte almacenado y no representa una ubicación GPS en vivo.</span>
+                    </div>
+                {% else %}
+                    <div class="detail-empty">
+                        <div class="detail-empty-icon">
+                            <svg class="detail-icon" aria-hidden="true"><use href="#icon-location"/></svg>
+                        </div>
+                        <h3>Ubicación no disponible</h3>
+                        <p>El incidente no tiene coordenadas geográficas registradas.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+<section id="case-reporte" class="incident-section">
             <div class="detail-section-heading">
                 <div class="detail-section-icon">
                     <svg class="detail-icon" aria-hidden="true"><use href="#detail-icon-document"/></svg>
@@ -409,9 +527,7 @@
                 </div>
             </div>
         </section>
-
-        <!-- FOTOGRAFÍA -->
-        <section class="incident-section">
+<section id="case-foto" class="incident-section">
             <div class="detail-section-heading">
                 <div class="detail-section-icon">
                     <svg class="detail-icon" aria-hidden="true"><use href="#detail-icon-camera"/></svg>
@@ -447,52 +563,9 @@
                 {% endif %}
             </div>
         </section>
-    </div>
-
-    <!-- MAPA Y SEGUIMIENTO -->
-    <div class="detail-grid">
-        <section class="incident-section">
-            <div class="detail-section-heading">
-                <div class="detail-section-icon">
-                    <svg class="detail-icon" aria-hidden="true"><use href="#icon-location"/></svg>
-                </div>
-                <div class="detail-section-copy">
-                    <h2>Ubicación del incidente</h2>
-                    <p>Posición geográfica registrada en el reporte.</p>
-                </div>
-            </div>
-            <div class="detail-section-body">
-                {% if incident_position %}
-                    <div id="incident-map" role="region" aria-label="Mapa de ubicación del incidente"></div>
-                    <p id="incident-map-warning" class="incident-warning" role="status"></p>
-                    <div class="detail-coordinates">
-                        <div class="detail-coordinate">
-                            <small>LATITUD</small>
-                            <strong>{{ incident.latitude }}</strong>
-                        </div>
-                        <div class="detail-coordinate">
-                            <small>LONGITUD</small>
-                            <strong>{{ incident.longitude }}</strong>
-                        </div>
-                    </div>
-                    <div class="detail-map-notice">
-                        <svg class="detail-icon" aria-hidden="true"><use href="#detail-icon-info"/></svg>
-                        <span>La posición corresponde al reporte almacenado y no representa una ubicación GPS en vivo.</span>
-                    </div>
-                {% else %}
-                    <div class="detail-empty">
-                        <div class="detail-empty-icon">
-                            <svg class="detail-icon" aria-hidden="true"><use href="#icon-location"/></svg>
-                        </div>
-                        <h3>Ubicación no disponible</h3>
-                        <p>El incidente no tiene coordenadas geográficas registradas.</p>
-                    </div>
-                {% endif %}
-            </div>
-        </section>
-
-        <!-- SEGUIMIENTO DEL GUARDAPARQUE -->
-        <section class="incident-section">
+        </div>
+        <div class="case-column case-actions">
+<section id="case-gestion" class="incident-section">
             <div class="detail-section-heading">
                 <div class="detail-section-icon">
                     <svg class="detail-icon" aria-hidden="true"><use href="#detail-icon-edit"/></svg>
@@ -552,10 +625,7 @@
                 </div>
             </div>
         </section>
-    </div>
-
-    <!-- COMUNICACIÓN CON EL EXCURSIONISTA -->
-    <section class="incident-section" style="margin-bottom:20px;">
+<section id="case-mensajes" class="incident-section">
         <div class="detail-section-heading">
             <div class="detail-section-icon">
                 <svg class="detail-icon" aria-hidden="true">
@@ -625,9 +695,11 @@
             </div>
         </div>
     </section>
+        </div>
+    </div>
 
     <!-- HISTORIAL DE AUDITORÍA -->
-    <section class="incident-section detail-audit">
+    <section id="case-auditoria" class="incident-section detail-audit">
         <div class="detail-section-heading">
             <div class="detail-section-icon">
                 <svg class="detail-icon" aria-hidden="true"><use href="#detail-icon-history"/></svg>
@@ -726,6 +798,22 @@
 
 {% block scripts %}
 {% if incident_position %}
+<script>
+(function () {
+    const nav = document.querySelector('.case-nav');
+    if (!nav) return;
+    const links = Array.from(nav.querySelectorAll('a[href^="#"]'));
+    function updateCurrent() {
+        const current = links.find(link => link.hash === window.location.hash) || links[0];
+        links.forEach(link => {
+            if (link === current) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+        });
+    }
+    updateCurrent();
+    window.addEventListener('hashchange', updateCurrent);
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
     document.addEventListener("DOMContentLoaded", function () {

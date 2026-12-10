@@ -130,17 +130,35 @@ const SLIDES: GuideSlide[] = [
     tip: "Sigue también las señales del sendero.",
   },
   {
+    id: "coverage",
+    eyebrow: "06 / COBERTURA",
+    title: "Conoce la cobertura estimada.",
+    description:
+      "En los senderos compatibles, selecciona tu operador para consultar la cobertura histórica 4G de SUBTEL (diciembre de 2023). La conectividad del teléfono se indica por separado.",
+    icon: "cellular-outline",
+    tip: "La cobertura histórica no garantiza señal ni envío de un SOS.",
+  },
+  {
     id: "safety",
-    eyebrow: "06 / SEGURIDAD",
+    eyebrow: "07 / SEGURIDAD",
     title: "Estamos para ayudarte.",
     description:
       "Durante tu trekking puedes reportar incidentes o registrar una solicitud de rescate.",
     icon: "shield-checkmark-outline",
-    tip: "Una solicitud enviada no significa que la ayuda ya esté en camino.",
+    tip: "Sin Internet, el SOS queda pendiente. Solo llega al servidor al sincronizarse. Hito no sustituye a los servicios oficiales de emergencia.",
+  },
+  {
+    id: "communication",
+    eyebrow: "08 / SEGUIMIENTO",
+    title: "Consulta tus reportes.",
+    description:
+      "Desde tu perfil puedes revisar tus incidentes y solicitudes SOS, su estado y las respuestas disponibles del guardaparque.",
+    icon: "chatbubble-ellipses-outline",
+    tip: "Una respuesta requiere que los datos se hayan sincronizado.",
   },
   {
     id: "offline",
-    eyebrow: "07 / SIN CONEXIÓN",
+    eyebrow: "09 / SIN CONEXIÓN",
     title: "Sin señal, sigue registrando.",
     description:
       "Hito guarda tus registros en el teléfono e intenta enviarlos automáticamente cuando vuelve la conexión.",
@@ -149,7 +167,7 @@ const SLIDES: GuideSlide[] = [
   },
   {
     id: "finish",
-    eyebrow: "08 / FINALIZA",
+    eyebrow: "10 / FINALIZA",
     title: "Cierra tu recorrido.",
     description:
       "Al regresar a la portería, escanea nuevamente su QR para finalizar tu trekking.",

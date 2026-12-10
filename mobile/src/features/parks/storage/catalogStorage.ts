@@ -1,3 +1,4 @@
+import type { SQLiteDatabase } from "expo-sqlite";
 import { getDatabase } from "@/features/trekking/storage/database";
 
 import type {
@@ -238,8 +239,56 @@ export async function cacheTrails(
 // GUARDAR CHECKPOINTS
 // ---------------------------------------------------------
 
+// Reconcile obsolete catalog identities before inserting the new batch.
+// Only catalog tables are affected; trekking events are never rewritten.
+async function reconcileCheckpoints(
+  transaction: SQLiteDatabase,
+  checkpoints: Checkpoint[],
+  completeTrailIds: number[],
+): Promise<void> {
+  const ids = new Set<number>();
+  const codes = new Set<string>();
+  for (const cp of checkpoints) {
+    if (!Number.isInteger(cp.id) || cp.id <= 0 ||
+        !Number.isInteger(cp.trail) || cp.trail <= 0 ||
+        !cp.qr_identifier?.trim() || ids.has(cp.id) || codes.has(cp.qr_identifier)) {
+      throw new Error("Checkpoints inválidos o duplicados en la API.");
+    }
+    ids.add(cp.id);
+    codes.add(cp.qr_identifier);
+  }
+  const existing = await transaction.getAllAsync<{
+    id: number; trail_id: number; qr_identifier: string;
+  }>("SELECT id, trail_id, qr_identifier FROM cached_checkpoints");
+  const incomingById = new Map(checkpoints.map(cp => [cp.id, cp]));
+  const incomingByQr = new Map(checkpoints.map(cp => [cp.qr_identifier, cp]));
+  const complete = new Set(completeTrailIds);
+  const invalidSnapshots = new Set<number>();
+  for (const row of existing) {
+    const byId = incomingById.get(row.id);
+    const byQr = incomingByQr.get(row.qr_identifier);
+    if ((byId && (byId.qr_identifier !== row.qr_identifier || byId.trail !== row.trail_id)) ||
+        (byQr && byQr.id !== row.id) ||
+        (complete.has(row.trail_id) && !byId)) {
+      await transaction.runAsync("DELETE FROM cached_checkpoints WHERE id = ?", [row.id]);
+      invalidSnapshots.add(row.trail_id);
+      if (byId) invalidSnapshots.add(byId.trail);
+      if (byQr) invalidSnapshots.add(byQr.trail);
+    }
+  }
+  // New IDs also invalidate a previously downloaded manifest.
+  const existingIds = new Set(existing.map(row => row.id));
+  for (const cp of checkpoints) {
+    if (!existingIds.has(cp.id)) invalidSnapshots.add(cp.trail);
+  }
+  for (const trailId of invalidSnapshots) {
+    await transaction.runAsync("DELETE FROM cached_trail_snapshots WHERE trail_id = ?", [trailId]);
+  }
+}
+
 export async function cacheCheckpoints(
   checkpoints: Checkpoint[],
+  trailId?: number,
 ): Promise<void> {
   return withCatalogRetry(async () => {
   assertArray(checkpoints, "Checkpoints");
@@ -249,6 +298,10 @@ export async function cacheCheckpoints(
 
   await db.withExclusiveTransactionAsync(
     async (transaction) => {
+      if (trailId !== undefined && checkpoints.some(cp => cp.trail !== trailId)) {
+        throw new Error("La API devolvió checkpoints de otro sendero.");
+      }
+      await reconcileCheckpoints(transaction, checkpoints, trailId === undefined ? [] : [trailId]);
       for (const checkpoint of checkpoints) {
         if (
           !checkpoint.qr_identifier ||
@@ -388,6 +441,7 @@ export async function cacheFullCatalog(
       }
 
       // Checkpoints
+      await reconcileCheckpoints(transaction, checkpoints, [...snapshots.keys()]);
 
       for (const checkpoint of checkpoints) {
         if (
@@ -667,6 +721,7 @@ export async function hasOfflineTrailSnapshot(trailId: number): Promise<boolean>
       [trailId],
     );
     const byId = new Map(rows.map((row) => [row.id, row.payload]));
+    if (byId.size !== expectedIds.length) return false;
     let entryFound = false;
     for (const id of expectedIds) {
       const payload = byId.get(id);
