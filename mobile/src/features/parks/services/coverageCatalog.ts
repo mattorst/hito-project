@@ -66,7 +66,35 @@ const segmentsByTrail: Partial<Record<number, TrailCoverageSegment[]>> = {
   ],
 };
 
-export function getTrailCoverage(trailId: number): TrailCoverageDataset | null {
+// Circuito INACAP: consultas espaciales SUBTEL RNC del 10-12-2026.
+// Entel/Claro: intersección local; Movistar/WOM: ruta contenida en polígono
+// (esriSpatialRelWithin, count=1). Fecha de levantamiento no confirmada.
+// WOM corresponde a 3G, no 4G. Permisos de redistribución pendientes.
+const inacapCoordinates = [
+  { latitude: -35.436718, longitude: -71.622660 },
+  { latitude: -35.437733, longitude: -71.623223 },
+  { latitude: -35.437351, longitude: -71.624490 },
+  { latitude: -35.436641, longitude: -71.624157 },
+];
+
+const inacapCoverage: TrailCoverageDataset = {
+  source: "SUBTEL RNC",
+  dataDate: "Consulta 10 dic. 2026",
+  segments: coverageOperators.map((operator) => ({
+    id: `inacap-${operator}-0`,
+    operator,
+    technology: operator === "WOM" ? "3G" : "4G",
+    coordinates: inacapCoordinates,
+  })),
+};
+
+export function getTrailCoverage(
+  trailId: number,
+  trailName?: string,
+): TrailCoverageDataset | null {
+  if (trailName?.trim().toLowerCase() === "circuito académico - demo") {
+    return inacapCoverage;
+  }
   const segments = segmentsByTrail[trailId];
   return segments ? { source: "SUBTEL", dataDate: "Diciembre 2023", segments } : null;
 }
