@@ -1,4 +1,3 @@
-
 import * as Crypto from "expo-crypto";
 
 import { getDatabase } from "@/features/trekking/storage/database";
@@ -9,7 +8,8 @@ import { getDatabase } from "@/features/trekking/storage/database";
 
 export type LocalRescueStatus =
   | "ACTIVE"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "COMPLETED";
 
 export type LocalRescueSyncStatus =
   | "pending"

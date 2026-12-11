@@ -2,6 +2,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { ReactNode } from "react";
@@ -31,6 +32,7 @@ import { BlurView } from "expo-blur";
 
 import LocalRescueCard from "@/features/rescues/components/LocalRescueCard";
 import TrekkingSyncCard from "@/features/sync/components/TrekkingSyncCard";
+import { ENABLE_QR_PROXIMITY_VALIDATION, validateCheckpointProximity } from "@/features/checkpoints/services/qrProximity";
 import QrSyncCard from "@/features/sync/components/QrSyncCard";
 import TrackingSyncCard from "@/features/sync/components/TrackingSyncCard";
 import IncidentSyncCard from "@/features/sync/components/IncidentSyncCard";
@@ -460,6 +462,7 @@ export default function ActiveTrekkingScreen() {
   // QR REMOTO ORIGINAL
   // -------------------------------------------------------
 
+  const remoteProximityLock = useRef(false);
   useEffect(() => {
     if (
       !scannedQr ||
@@ -489,6 +492,18 @@ export default function ActiveTrekkingScreen() {
     }
 
     const register = async () => {
+      if (ENABLE_QR_PROXIMITY_VALIDATION) {
+        if (remoteProximityLock.current) return;
+        remoteProximityLock.current = true;
+        try {
+          await validateCheckpointProximity(checkpoint, remoteTrekking.trail);
+        } catch (error) {
+          remoteProximityLock.current = false;
+          Alert.alert("No se registró el QR", error instanceof Error ? error.message : "No fue posible validar la ubicación.");
+          setScannedQr(null);
+          return;
+        }
+      }
       try {
         await registerCheckpoint({
           trekking: remoteTrekking.id,
@@ -528,6 +543,7 @@ export default function ActiveTrekkingScreen() {
           }
         }
       } finally {
+        if (ENABLE_QR_PROXIMITY_VALIDATION) remoteProximityLock.current = false;
         setScannedQr(null);
       }
     };

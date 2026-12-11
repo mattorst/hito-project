@@ -1,3 +1,4 @@
+import { ENABLE_QR_PROXIMITY_VALIDATION, validateCheckpointProximity } from "@/features/checkpoints/services/qrProximity";
 import { useEffect, useRef } from "react";
 import { Alert } from "react-native";
 import { router } from "expo-router";
@@ -132,10 +133,36 @@ export function useLocalCheckpointQr(
     };
 
     const showError = (error: unknown) => {
-      console.error(
-        "[Hito QR] No se pudo registrar el evento:",
-        error,
-      );
+      const message = error instanceof Error ? error.message : "";
+      // Rechazos esperados: no son fallos de ejecución de la app.
+      const expectedMessages = new Set([
+        "Este checkpoint no pertenece al sendero actual.",
+        "Este QR pertenece a otro sendero.",
+        "QR desconocido o perteneciente a otro sendero.",
+        "QR desconocido. Actualiza el catálogo del sendero cuando tengas conexión.",
+        "QR desconocido. No se puede finalizar sin validar la portería.",
+        "El código QR está vacío.",
+        "Este QR corresponde a una salida distinta de la entrada. Debes utilizar el QR original de Check-In.",
+        "Para finalizar debes escanear el QR original de entrada de la portería.",
+        "Debes finalizar en el mismo QR de portería donde iniciaste el trekking.",
+        "Este QR fue escaneado recientemente. Debes esperar 90 segundos desde la lectura anterior para evitar un registro duplicado.",
+        "El Check-In es demasiado reciente para registrar el Check-Out.",
+        "Ya completaste los checkpoints de ida y vuelta. Debes regresar a la portería y escanear el QR original para finalizar el trekking.",
+        "El circuito QR ya está completo.",
+        "Activa el GPS y concede el permiso de ubicación para escanear.",
+        "No se obtuvo ubicación a tiempo. Intenta nuevamente.",
+        "La ubicación GPS no es suficientemente reciente o precisa. Intenta nuevamente.",
+      ]);
+      const isExpected = expectedMessages.has(message) ||
+        /^Estás a \d+ m del checkpoint\. Acércate a un radio de 50 m\.$/.test(message) ||
+        message.startsWith('No puedes registrar "') ||
+        message.startsWith("No puedes finalizar todavía. Debes completar primero el paso pendiente en ");
+
+      if (isExpected) {
+        console.log("[Hito QR] Escaneo rechazado:", message);
+      } else {
+        console.error("[Hito QR] No se pudo registrar el evento:", error);
+      }
 
       Alert.alert(
         "No se registró el QR",
@@ -458,6 +485,11 @@ export function useLocalCheckpointQr(
           throw new Error(
             "QR desconocido. Actualiza el catálogo del sendero cuando tengas conexión.",
           );
+        }
+
+        if (ENABLE_QR_PROXIMITY_VALIDATION) {
+          if (!activeLocalTrekking) throw new Error("No hay trekking local activo.");
+          await validateCheckpointProximity(checkpoint, activeLocalTrekking.trekking.trail_id);
         }
 
         const checkpointType = String(

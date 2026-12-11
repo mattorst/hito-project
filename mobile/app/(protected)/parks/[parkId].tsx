@@ -14,7 +14,8 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
+import Svg, { Path } from "react-native-svg";
 
 import { useTrails } from "@/features/parks/hooks/useTrails";
 import { useAuth } from "@/features/auth/context/AuthContext";
@@ -25,17 +26,17 @@ import { useAuth } from "@/features/auth/context/AuthContext";
 
 const COLORS = {
   bg: "#0B0C0D",
-  surface: "#17181B",
+  surface: "#1C1C1E",
   surfaceBorder: "rgba(255,255,255,0.08)",
   divider: "rgba(255,255,255,0.08)",
   glass: "rgba(255,255,255,0.06)",
   glassBorder: "rgba(255,255,255,0.10)",
   ink: "#FFFFFF",
   inkSecondary: "#9BA1A6",
-  inkTertiary: "#6E7378",
-  lime: "#C6FF4D",
-  limeDim: "rgba(198,255,77,0.14)",
-  limeBorder: "rgba(198,255,77,0.35)",
+  inkTertiary: "#929298",
+  lime: "#F5F5F7",
+  limeDim: "#29292B",
+  limeBorder: "rgba(255,255,255,0.10)",
   danger: "#FF6B5E",
   dangerDim: "rgba(255,107,94,0.12)",
   dangerBorder: "rgba(255,107,94,0.35)",
@@ -48,9 +49,9 @@ const COLORS = {
 const softShadow = {
   shadowColor: "#000000",
   shadowOffset: { width: 0, height: 6 },
-  shadowOpacity: 0.2,
+  shadowOpacity: 0.10,
   shadowRadius: 12,
-  elevation: 6,
+  elevation: 2,
 };
 
 // -----------------------------------------------------------------------------
@@ -224,8 +225,6 @@ function TrailCard({
   // de un vistazo, antes de abrir el detalle.
   const summaryParts = [
     difficultyLabel,
-    item.distance_km ? `${item.distance_km} km` : null,
-    item.estimated_duration ?? null,
   ].filter(Boolean);
 
   return (
@@ -250,15 +249,14 @@ function TrailCard({
         >
           <View style={styles.cardHeaderRow}>
             <View style={styles.trailIconWrap}>
-              <MaterialCommunityIcons
-                name="terrain"
-                size={18}
-                color={COLORS.lime}
-              />
+              <Svg width={23} height={23} viewBox="0 0 24 24">
+                <Path d="M2.5 19 9 7l4 7 2.5-4L22 19Z" fill="#F5F5F7" stroke="#F5F5F7" strokeWidth={1.5} strokeLinejoin="round" />
+                <Path d="m7 11 2 1.5 2-1.5" fill="none" stroke="#29292B" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
             </View>
 
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.name} numberOfLines={1}>
+              <Text style={styles.name} numberOfLines={2}>
                 {item.name}
               </Text>
 
@@ -287,7 +285,15 @@ function TrailCard({
           {statusLabel && (
             <View style={styles.badgeRow}>
               <View style={[styles.badge, statusStyle.badge]}>
-                <View style={[styles.statusDot, statusStyle.dot]} />
+                {statusKey === "OPEN" ? (
+                  <Ionicons name="checkmark-circle" size={15} color={COLORS.ink} style={styles.statusIcon} />
+                ) : statusKey === "CLOSED" ? (
+                  <Ionicons name="lock-closed" size={13} color={COLORS.danger} style={styles.statusIcon} />
+                ) : statusKey === "MAINTENANCE" ? (
+                  <Ionicons name="construct" size={13} color={COLORS.warning} style={styles.statusIcon} />
+                ) : (
+                  <View style={[styles.statusDot, statusStyle.dot]} />
+                )}
                 <Text style={[styles.badgeText, statusStyle.text]}>
                   {statusLabel}
                 </Text>
@@ -298,7 +304,7 @@ function TrailCard({
           <View style={styles.metaContainer}>
             <View style={styles.metaItem}>
               <Ionicons
-                name="map-outline"
+                name="map"
                 size={14}
                 color={COLORS.lime}
               />
@@ -309,7 +315,7 @@ function TrailCard({
 
             <View style={styles.metaItem}>
               <Ionicons
-                name="time-outline"
+                name="time"
                 size={14}
                 color={COLORS.lime}
               />
@@ -329,12 +335,15 @@ function TrailCard({
           ]}
           onPress={handleStartPress}
         >
-          <Ionicons
-            name={available ? "navigate-outline" : "lock-closed-outline"}
-            size={16}
-            color={available ? COLORS.black : COLORS.inkSecondary}
-            style={{ marginRight: 8 }}
-          />
+          {available ? (
+            <View style={{ marginRight: 8 }}>
+              <Svg width={20} height={20} viewBox="0 0 24 24">
+                <Path d="M20.6 3.4 3.8 10.1 Q2.8 10.5 3.9 11.1 L10.1 13.9 12.9 20.1 Q13.5 21.2 13.9 20.2 Z" fill="#101010" stroke="#101010" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+              </Svg>
+            </View>
+          ) : (
+            <Ionicons name="lock-closed" size={16} color={COLORS.inkSecondary} style={{ marginRight: 8 }} />
+          )}
           <Text
             style={[
               styles.actionButtonText,
@@ -443,7 +452,7 @@ export default function ParkDetailScreen() {
         edges={["top", "left", "right"]}
       >
         <ActivityIndicator size="large" color={COLORS.lime} />
-        <Text style={styles.loadingText}>Cargando rutas...</Text>
+        <Text style={styles.loadingText}>Cargando senderos...</Text>
       </SafeAreaView>
     );
   }
@@ -480,25 +489,15 @@ export default function ParkDetailScreen() {
         </Pressable>
 
         <View style={styles.titleRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.mainTitle}>Senderos</Text>
-            <Text style={styles.subtitle}>
-              Elige una ruta y comienza tu recorrido
-            </Text>
-          </View>
-
+          <Text style={styles.mainTitle}>Senderos</Text>
           {relativeTime && (
             <View style={styles.updatedPill}>
-              <Ionicons
-                name="sync-outline"
-                size={11}
-                color={COLORS.inkTertiary}
-                style={{ marginRight: 5 }}
-              />
+              <Ionicons name="refresh" size={12} color={COLORS.inkSecondary} style={{ marginRight: 5 }} />
               <Text style={styles.updatedText}>{relativeTime}</Text>
             </View>
           )}
         </View>
+        <Text style={styles.subtitle}>Selecciona un sendero</Text>
       </View>
 
       {/* Error de carga */}
@@ -521,7 +520,7 @@ export default function ParkDetailScreen() {
         <View style={styles.center}>
           <View style={[styles.emptyIconContainer, softShadow]}>
             <Ionicons
-              name="trail-sign-outline"
+              name="trail-sign"
               size={30}
               color={COLORS.inkTertiary}
             />
@@ -584,49 +583,17 @@ const styles = StyleSheet.create({
   },
 
   // --- CABECERA ---
-  header: {
-    marginBottom: 22,
-    paddingHorizontal: 4,
-  },
+  header: { marginBottom: 18, paddingHorizontal: 2 },
 
-  backButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    marginLeft: -6,
-    marginBottom: 16,
-  },
+  backButton: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", marginBottom: 16, minHeight: 44 },
 
-  roundButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: COLORS.glass,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: COLORS.glassBorder,
-    marginRight: 8,
-  },
+  roundButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#252527", justifyContent: "center", alignItems: "center", marginRight: 8 },
 
-  backText: {
-    color: COLORS.inkSecondary,
-    fontSize: 15,
-    fontWeight: "500",
-  },
+  backText: { color: COLORS.ink, fontSize: 15, fontWeight: "500" },
 
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-  },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
 
-  mainTitle: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: COLORS.ink,
-    letterSpacing: -0.7,
-  },
+  mainTitle: { fontSize: 32, fontWeight: "700", color: COLORS.ink, letterSpacing: -1 },
 
   subtitle: {
     fontSize: 13,
@@ -634,23 +601,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  updatedPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.glass,
-    borderWidth: 1,
-    borderColor: COLORS.glassBorder,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 999,
-    marginTop: 4,
-  },
+  updatedPill: { flexDirection: "row", alignItems: "center", flexShrink: 1, paddingVertical: 4 },
 
-  updatedText: {
-    fontSize: 10.5,
-    color: COLORS.inkTertiary,
-    fontWeight: "600",
-  },
+  updatedText: { fontSize: 11, color: COLORS.inkSecondary, fontWeight: "500" },
 
   loadingText: {
     marginTop: 12,
@@ -664,88 +617,29 @@ const styles = StyleSheet.create({
   },
 
   // --- TARJETA ---
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 22,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    overflow: "hidden",
-  },
+  card: { backgroundColor: COLORS.surface, borderRadius: 22, marginBottom: 12, borderWidth: 1, borderColor: COLORS.surfaceBorder, overflow: "hidden" },
 
   cardUnavailable: {
     opacity: 0.72,
   },
 
-  cardTouch: {
-    padding: 18,
-    paddingBottom: 14,
-  },
+  cardTouch: { padding: 14, paddingBottom: 10 },
 
-  cardHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
-  },
+  cardHeaderRow: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
 
-  trailIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.limeDim,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 11,
-  },
+  trailIconWrap: { width: 42, height: 42, borderRadius: 14, backgroundColor: "#29292B", justifyContent: "center", alignItems: "center", marginRight: 12 },
 
-  name: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: COLORS.ink,
-    letterSpacing: -0.3,
-  },
+  name: { fontSize: 17, fontWeight: "600", color: COLORS.ink, letterSpacing: -0.3 },
 
-  summaryLine: {
-    fontSize: 12,
-    color: COLORS.inkTertiary,
-    fontWeight: "500",
-    marginTop: 2,
-  },
+  summaryLine: { fontSize: 12, color: COLORS.inkSecondary, marginTop: 3 },
 
-  chevronWrap: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: "rgba(255,255,255,0.04)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  chevronWrap: { width: 26, height: 26, alignItems: "center", justifyContent: "center" },
 
-  description: {
-    fontSize: 13,
-    color: COLORS.inkSecondary,
-    marginBottom: 12,
-    lineHeight: 18,
-    marginLeft: 43,
-  },
+  description: { fontSize: 13, color: COLORS.inkSecondary, marginBottom: 10, lineHeight: 18 },
 
-  badgeRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: 14,
-    marginLeft: 43,
-  },
+  badgeRow: { flexDirection: "row", marginBottom: 10 },
 
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.05)",
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
+  badge: { flexDirection: "row", alignItems: "center", backgroundColor: "#29292B", paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20 },
 
   badgeText: {
     fontSize: 11,
@@ -786,6 +680,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.warning,
   },
 
+  statusIcon: { marginRight: 6 },
+
   statusDot: {
     width: 6,
     height: 6,
@@ -793,19 +689,9 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
 
-  metaContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderTopWidth: 1,
-    borderTopColor: COLORS.divider,
-    paddingTop: 12,
-    marginTop: 2,
-  },
+  metaContainer: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.divider, paddingTop: 10, marginTop: 2 },
 
-  metaItem: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
+  metaItem: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
 
   metaDivider: {
     width: 1,
@@ -814,24 +700,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
   },
 
-  info: {
-    color: COLORS.inkSecondary,
-    fontSize: 13,
-    fontWeight: "600",
-    marginLeft: 5,
-  },
+  info: { color: COLORS.inkSecondary, fontSize: 13, fontWeight: "500", marginLeft: 5, flexShrink: 1 },
 
   // --- BOTÓN PRINCIPAL ---
-  actionButton: {
-    flexDirection: "row",
-    backgroundColor: COLORS.lime,
-    margin: 16,
-    marginTop: 4,
-    height: 50,
-    borderRadius: 15,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+  actionButton: { flexDirection: "row", backgroundColor: "#F5F5F7", margin: 14, marginTop: 2, minHeight: 44, borderRadius: 22, justifyContent: "center", alignItems: "center", paddingHorizontal: 12 },
 
   actionButtonDisabled: {
     backgroundColor: "rgba(255,255,255,0.06)",
@@ -843,11 +715,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
 
-  actionButtonText: {
-    color: COLORS.black,
-    fontSize: 15,
-    fontWeight: "800",
-  },
+  actionButtonText: { color: COLORS.black, fontSize: 14, fontWeight: "700" },
 
   actionButtonTextDisabled: {
     color: COLORS.inkSecondary,

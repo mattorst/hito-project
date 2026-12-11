@@ -11,7 +11,7 @@ import {
 
 import {
   ActivityIndicator,
-  Dimensions,
+  useWindowDimensions,
   Image,
   Modal,
   RefreshControl,
@@ -49,19 +49,18 @@ import ParkScheduleCard from "@/features/parks/components/ParkScheduleCard";
 
 const COLORS = {
   background: "#0B0C0D",
-  surface: "#17181B",
+  surface: "#1C1C1E",
   surfaceBorder: "rgba(255,255,255,0.10)",
-  lime: "#C8FF00",
-  limeBg: "rgba(200,255,0,0.12)",
+  lime: "#F5F5F7",
+  limeBg: "#29292B",
   inkPrimary: "#FFFFFF",
-  inkSecondary: "#9BA1A6",
-  inkTertiary: "#6E7378",
+  inkSecondary: "#A1A1A6",
+  inkTertiary: "#929298",
   danger: "#FF453A",
   dangerBg: "rgba(255,69,58,0.15)",
 };
 
-const SCREEN_WIDTH = Dimensions.get("window").width;
-const SHEET_RADIUS = 28;
+
 
 // ---------------------------------------------------------
 // FORMATO DE DIFICULTAD Y ESTADO
@@ -243,6 +242,8 @@ function TrailGallery({
   onPhotoPress: (photo: any) => void;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const { width } = useWindowDimensions();
+  const photoWidth = Math.max(1, width - 40);
 
   return (
     <View style={styles.hero}>
@@ -252,7 +253,7 @@ function TrailGallery({
         showsHorizontalScrollIndicator={false}
         onScroll={(event) => {
           const x = event.nativeEvent.contentOffset.x;
-          const index = Math.round(x / SCREEN_WIDTH);
+          const index = Math.max(0, Math.min(photos.length - 1, Math.round(x / photoWidth)));
           setActiveIndex(index);
         }}
         scrollEventThrottle={16}
@@ -262,7 +263,7 @@ function TrailGallery({
             key={index}
             activeOpacity={0.92}
             onPress={() => onPhotoPress(photoSource)}
-            style={styles.heroPhotoWrap}
+            style={[styles.heroPhotoWrap, { width: photoWidth }]}
           >
             <Image
               source={photoSource}
@@ -273,11 +274,6 @@ function TrailGallery({
         ))}
       </ScrollView>
 
-      {/* Desvanecido real en varias capas — sin corte duro */}
-      <View style={styles.heroFadeBand1} pointerEvents="none" />
-      <View style={styles.heroFadeBand2} pointerEvents="none" />
-      <View style={styles.heroFadeBand3} pointerEvents="none" />
-      <View style={styles.heroFadeBand4} pointerEvents="none" />
 
       <View style={styles.heroBottomRow} pointerEvents="none">
         <View style={styles.paginationDotsRow}>
@@ -294,7 +290,7 @@ function TrailGallery({
 
         <View style={styles.heroHintPill}>
           <Ionicons
-            name="scan-outline"
+            name="expand"
             size={12}
             color={COLORS.inkPrimary}
             style={{ marginRight: 5 }}
@@ -316,7 +312,7 @@ function PreparationCard() {
   return (
     <View style={styles.sectionBlock}>
       <View style={styles.prepHeaderRow}>
-        <Text style={styles.sectionHeader}>Prepárate</Text>
+        <Text style={styles.sectionHeader}>Preparación</Text>
 
         <View style={styles.segmented}>
           <TouchableOpacity
@@ -351,18 +347,14 @@ function PreparationCard() {
                 tab === "tips" && styles.segmentedTextActive,
               ]}
             >
-              Tips
+              Consejos
             </Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {tab === "equipo" ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.equipRow}
-        >
+        <View style={styles.equipRow}>
           {EQUIPMENT_GRID.map((item) => (
             <View key={item.id} style={styles.equipChip}>
               <Ionicons
@@ -382,16 +374,12 @@ function PreparationCard() {
               </View>
             </View>
           ))}
-        </ScrollView>
+        </View>
       ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tipsRow}
-        >
+        <View style={styles.tipsRow}>
           {TRAIL_TIPS.map((tip) => (
             <View key={tip.id} style={styles.tipCard}>
-              <Text style={styles.tipNumber}>{tip.number}</Text>
+
 
               <Ionicons
                 name={tip.icon as keyof typeof Ionicons.glyphMap}
@@ -407,7 +395,7 @@ function PreparationCard() {
               </Text>
             </View>
           ))}
-        </ScrollView>
+        </View>
       )}
     </View>
   );
@@ -556,7 +544,7 @@ export default function TrailDetailScreen() {
         />
 
         <Text style={styles.loadingText}>
-          Cargando experiencia de sendero...
+          Cargando sendero...
         </Text>
       </SafeAreaView>
     );
@@ -581,21 +569,17 @@ export default function TrailDetailScreen() {
           />
         }
       >
-        {/* HERO — GALERÍA, con su propio estado */}
 
-        <TrailGallery
-          key={trail?.id ?? "default"}
-          photos={getTrailPhotos(trail?.name)}
-          onPhotoPress={setSelectedPhoto}
-        />
 
-        {/* Botón de volver flotante — respeta notch/status bar */}
+
+
+        {/* Navegación */}
 
         <TouchableOpacity
           onPress={() => router.back()}
           style={[
             styles.heroBackButton,
-            { top: insets.top + 10 },
+            { marginTop: insets.top + 8 },
           ]}
           activeOpacity={0.8}
         >
@@ -606,10 +590,9 @@ export default function TrailDetailScreen() {
           />
         </TouchableOpacity>
 
-        {/* HOJA DE CONTENIDO — se monta sobre la foto */}
+
 
         <View style={styles.sheet}>
-          <View style={styles.sheetGrabber} />
 
           {/* TÍTULO + BADGES */}
 
@@ -625,7 +608,7 @@ export default function TrailDetailScreen() {
               {trail?.difficulty && (
                 <View style={styles.badge}>
                   <Ionicons
-                    name="fitness-outline"
+                    name="speedometer"
                     size={13}
                     color={COLORS.inkSecondary}
                     style={{ marginRight: 4 }}
@@ -644,7 +627,12 @@ export default function TrailDetailScreen() {
                     styles.badgeActive,
                   ]}
                 >
-                  <View style={styles.activeDot} />
+                  <Ionicons
+                    name={trail.status.toUpperCase() === "OPEN" ? "checkmark-circle" : trail.status.toUpperCase() === "CLOSED" ? "lock-closed" : trail.status.toUpperCase() === "MAINTENANCE" ? "construct" : "information-circle"}
+                    size={14}
+                    color={COLORS.inkPrimary}
+                    style={{ marginRight: 5 }}
+                  />
 
                   <Text
                     style={[
@@ -659,13 +647,19 @@ export default function TrailDetailScreen() {
             </View>
           </View>
 
+          <TrailGallery
+            key={trail?.id ?? "default"}
+            photos={getTrailPhotos(trail?.name)}
+            onPhotoPress={setSelectedPhoto}
+          />
+
           {/* ESTADÍSTICAS */}
 
           {trail && (
             <View style={styles.statsBar}>
               <View style={styles.statItem}>
                 <Ionicons
-                  name="map-outline"
+                  name="map"
                   size={18}
                   color={COLORS.lime}
                 />
@@ -683,7 +677,7 @@ export default function TrailDetailScreen() {
 
               <View style={styles.statItem}>
                 <Ionicons
-                  name="time-outline"
+                  name="time"
                   size={18}
                   color={COLORS.lime}
                 />
@@ -701,7 +695,7 @@ export default function TrailDetailScreen() {
 
               <View style={styles.statItem}>
                 <Ionicons
-                  name="trending-up-outline"
+                  name={isDemo ? "flag" : "trending-up"}
                   size={18}
                   color={COLORS.lime}
                 />
@@ -717,25 +711,11 @@ export default function TrailDetailScreen() {
             </View>
           )}
 
-          {/* DESCRIPCIÓN */}
-
-          {trail?.description && (
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionHeader}>
-                Acerca de la ruta
-              </Text>
-
-              <Text style={styles.description}>
-                {trail.description}
-              </Text>
-            </View>
-          )}
-
           {/* MAPA */}
 
           <View style={styles.sectionBlock}>
             <Text style={styles.sectionHeader}>
-              Mapa de la ruta
+              Recorrido
             </Text>
 
             <View style={styles.mapCard}>
@@ -803,7 +783,7 @@ export default function TrailDetailScreen() {
               checkpoints.length === 0 && (
                 <View style={styles.emptyContainer}>
                   <Ionicons
-                    name="flag-outline"
+                    name="flag"
                     size={28}
                     color={COLORS.inkTertiary}
                     style={{ marginBottom: 6 }}
@@ -817,11 +797,7 @@ export default function TrailDetailScreen() {
               )}
 
             {!checkpointsError && checkpoints.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.checkpointStrip}
-              >
+              <View style={styles.checkpointStrip}>
                 {checkpoints.map((item, index) => (
                   <View key={item.id} style={styles.checkpointChip}>
                     <View style={styles.checkpointChipTop}>
@@ -833,7 +809,7 @@ export default function TrailDetailScreen() {
 
                       <Text
                         style={styles.checkpointChipName}
-                        numberOfLines={1}
+
                       >
                         {item.name}
                       </Text>
@@ -842,7 +818,7 @@ export default function TrailDetailScreen() {
                     <View style={styles.checkpointChipTags}>
                       <View style={styles.miniTag}>
                         <Ionicons
-                          name="radio-outline"
+                          name="radio"
                           size={11}
                           color={COLORS.lime}
                           style={{ marginRight: 4 }}
@@ -855,7 +831,7 @@ export default function TrailDetailScreen() {
 
                       <View style={styles.miniTag}>
                         <Ionicons
-                          name="qr-code-outline"
+                          name="qr-code"
                           size={11}
                           color={COLORS.inkSecondary}
                           style={{ marginRight: 4 }}
@@ -863,7 +839,7 @@ export default function TrailDetailScreen() {
 
                         <Text
                           style={styles.miniTagText}
-                          numberOfLines={1}
+
                         >
                           {item.qr_identifier}
                         </Text>
@@ -871,9 +847,23 @@ export default function TrailDetailScreen() {
                     </View>
                   </View>
                 ))}
-              </ScrollView>
+              </View>
             )}
           </View>
+
+          {/* DESCRIPCIÓN */}
+
+          {trail?.description && (
+            <View style={styles.sectionBlock}>
+              <Text style={styles.sectionHeader}>
+                Descripción
+              </Text>
+
+              <Text style={styles.description}>
+                {trail.description}
+              </Text>
+            </View>
+          )}
 
           {/* HORARIOS DEL PARQUE */}
 
@@ -941,7 +931,7 @@ export default function TrailDetailScreen() {
       >
         <View style={styles.fullImageModalBg}>
           <TouchableOpacity
-            style={styles.fullImageCloseBtn}
+            style={[styles.fullImageCloseBtn, { top: insets.top + 12 }]}
             onPress={() =>
               setSelectedPhoto(null)
             }
@@ -1034,15 +1024,8 @@ const styles = StyleSheet.create({
   },
 
   // --- HERO ---
-  hero: {
-    width: "100%",
-    height: 360,
-    backgroundColor: COLORS.surface,
-  },
-  heroPhotoWrap: {
-    width: SCREEN_WIDTH,
-    height: 360,
-  },
+  hero: { height: 250, borderRadius: 22, overflow: "hidden", backgroundColor: COLORS.surface, marginBottom: 18 },
+  heroPhotoWrap: { height: 250 },
   heroPhoto: {
     width: "100%",
     height: "100%",
@@ -1051,61 +1034,9 @@ const styles = StyleSheet.create({
   // Desvanecido construido en bandas superpuestas: cada una más
   // opaca y más baja que la anterior, simulando un degradado real
   // sin depender de una librería de gradientes.
-  heroFadeBand1: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "55%",
-    backgroundColor: "rgba(11,12,13,0.10)",
-  },
-  heroFadeBand2: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "40%",
-    backgroundColor: "rgba(11,12,13,0.18)",
-  },
-  heroFadeBand3: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "26%",
-    backgroundColor: "rgba(11,12,13,0.30)",
-  },
-  heroFadeBand4: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "14%",
-    backgroundColor: "rgba(11,12,13,0.46)",
-  },
 
-  heroBackButton: {
-    position: "absolute",
-    left: 16,
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "rgba(11,12,13,0.55)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 5,
-  },
-  heroBottomRow: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    bottom: SHEET_RADIUS + 14,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
+  heroBackButton: { marginLeft: 20, marginBottom: 14, width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.surface, justifyContent: "center", alignItems: "center", alignSelf: "flex-start" },
+  heroBottomRow: { position: "absolute", left: 14, right: 14, bottom: 13, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   paginationDotsRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1138,65 +1069,22 @@ const styles = StyleSheet.create({
   },
 
   // --- HOJA DE CONTENIDO (se monta sobre la foto) ---
-  sheet: {
-    marginTop: -SHEET_RADIUS,
-    backgroundColor: COLORS.background,
-    borderTopLeftRadius: SHEET_RADIUS,
-    borderTopRightRadius: SHEET_RADIUS,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-  },
-  sheetGrabber: {
-    alignSelf: "center",
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "rgba(255,255,255,0.14)",
-    marginBottom: 16,
-  },
+  sheet: { paddingHorizontal: 20, paddingTop: 0, backgroundColor: COLORS.background },
 
   titleContainer: {
     marginBottom: 16,
   },
-  mainTitle: {
-    fontSize: 26,
-    fontWeight: "800",
-    color: COLORS.inkPrimary,
-    letterSpacing: -0.6,
-    marginBottom: 10,
-  },
-  badgeRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
+  mainTitle: { fontSize: 30, fontWeight: "700", color: COLORS.inkPrimary, letterSpacing: -0.9, marginBottom: 12 },
+  badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  badge: { flexDirection: "row", alignItems: "center", backgroundColor: COLORS.surface, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 20 },
   badgeText: {
     fontSize: 12,
     fontWeight: "600",
     color: COLORS.inkSecondary,
   },
-  badgeActive: {
-    backgroundColor: COLORS.limeBg,
-    borderColor: "rgba(200,255,0,0.3)",
-  },
+  badgeActive: { backgroundColor: "#29292B" },
   badgeActiveText: {
     color: COLORS.lime,
-  },
-  activeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.lime,
-    marginRight: 6,
   },
   loadingText: {
     marginTop: 10,
@@ -1206,33 +1094,10 @@ const styles = StyleSheet.create({
   },
 
   // --- STATS ---
-  statsBar: {
-    flexDirection: "row",
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 22,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    justifyContent: "space-around",
-    alignItems: "center",
-  },
-  statItem: {
-    alignItems: "center",
-    flex: 1,
-  },
-  statValue: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.inkPrimary,
-    marginTop: 6,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: COLORS.inkSecondary,
-    fontWeight: "500",
-    marginTop: 2,
-  },
+  statsBar: { flexDirection: "row", backgroundColor: COLORS.surface, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 8, marginBottom: 24, alignItems: "center" },
+  statItem: { alignItems: "center", flex: 1, minWidth: 0, paddingHorizontal: 4 },
+  statValue: { fontSize: 16, fontWeight: "700", color: COLORS.inkPrimary, marginTop: 8, textAlign: "center" },
+  statLabel: { fontSize: 11, color: COLORS.inkSecondary, marginTop: 4, textAlign: "center" },
   statDivider: {
     width: 1,
     height: 28,
@@ -1240,48 +1105,17 @@ const styles = StyleSheet.create({
   },
 
   // --- MAPA ---
-  mapCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    overflow: "hidden",
-    marginBottom: 14,
-  },
-  mapContainer: {
-    height: 220,
-    width: "100%",
-    position: "relative",
-  },
-  expandButton: {
-    position: "absolute",
-    bottom: 12,
-    right: 12,
-    flexDirection: "row",
-    backgroundColor: "rgba(11,12,13,0.85)",
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    alignItems: "center",
-  },
+  mapCard: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: "hidden", marginBottom: 16 },
+  mapContainer: { height: 205, width: "100%", position: "relative" },
+  expandButton: { position: "absolute", bottom: 12, right: 12, flexDirection: "row", backgroundColor: "#202022", paddingHorizontal: 12, minHeight: 36, borderRadius: 18, alignItems: "center" },
   expandButtonText: {
     color: COLORS.inkPrimary,
     fontSize: 12,
     fontWeight: "600",
   },
 
-  sectionBlock: {
-    marginBottom: 22,
-  },
-  sectionHeader: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: COLORS.inkPrimary,
-    letterSpacing: -0.3,
-    marginBottom: 10,
-  },
+  sectionBlock: { marginBottom: 24 },
+  sectionHeader: { fontSize: 19, fontWeight: "700", color: COLORS.inkPrimary, letterSpacing: -0.4, marginBottom: 12 },
   description: {
     fontSize: 14,
     color: COLORS.inkSecondary,
@@ -1311,10 +1145,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     overflow: "hidden",
   },
-  checkpointStrip: {
-    gap: 10,
-    paddingRight: 16,
-  },
+  checkpointStrip: { backgroundColor: COLORS.surface, borderRadius: 18, overflow: "hidden" },
   checkpointChipDemo: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -1323,66 +1154,22 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 10,
   },
-  checkpointChip: {
-    width: 176,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    borderRadius: 14,
-    padding: 12,
-  },
-  checkpointChipTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 9,
-  },
-  checkpointChipIndex: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: COLORS.limeBg,
-    borderWidth: 1,
-    borderColor: "rgba(200,255,0,0.3)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 8,
-  },
-  checkpointChipIndexText: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: COLORS.lime,
-  },
+  checkpointChip: { paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.surfaceBorder },
+  checkpointChipTop: { flexDirection: "row", alignItems: "center", marginBottom: 7 },
+  checkpointChipIndex: { width: 28, height: 28, borderRadius: 14, backgroundColor: "#343436", justifyContent: "center", alignItems: "center", marginRight: 10 },
+  checkpointChipIndexText: { fontSize: 12, fontWeight: "700", color: COLORS.inkPrimary },
   checkpointChipName: {
     fontSize: 13,
     fontWeight: "700",
     color: COLORS.inkPrimary,
     flex: 1,
   },
-  checkpointChipTags: {
-    gap: 6,
-  },
-  miniTag: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.05)",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    alignSelf: "flex-start",
-  },
-  miniTagText: {
-    fontSize: 11,
-    color: COLORS.inkSecondary,
-    fontWeight: "500",
-  },
+  checkpointChipTags: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginLeft: 38 },
+  miniTag: { flexDirection: "row", alignItems: "center", flexShrink: 1, paddingVertical: 2, marginRight: 8 },
+  miniTagText: { fontSize: 11, color: COLORS.inkSecondary, flexShrink: 1 },
 
   // --- PREPÁRATE (segmented control) ---
-  prepHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
+  prepHeaderRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 },
   segmented: {
     flexDirection: "row",
     backgroundColor: COLORS.surface,
@@ -1409,54 +1196,18 @@ const styles = StyleSheet.create({
   },
 
   // --- Equipo: chips horizontales ---
-  equipRow: {
-    gap: 10,
-    paddingRight: 16,
-  },
-  equipChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    borderRadius: 14,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
-    minWidth: 168,
-  },
+  equipRow: { backgroundColor: COLORS.surface, borderRadius: 18, overflow: "hidden" },
+  equipChip: { flexDirection: "row", alignItems: "center", paddingVertical: 13, paddingHorizontal: 15, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.surfaceBorder },
   equipChipLabel: {
     fontSize: 13,
     fontWeight: "700",
     color: COLORS.inkPrimary,
   },
-  equipChipDetail: {
-    fontSize: 11,
-    color: COLORS.inkSecondary,
-    marginTop: 1,
-  },
+  equipChipDetail: { fontSize: 12, color: COLORS.inkSecondary, marginTop: 3 },
 
   // --- Tips: tarjetas con número fantasma ---
-  tipsRow: {
-    gap: 10,
-    paddingRight: 16,
-  },
-  tipCard: {
-    width: 168,
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    overflow: "hidden",
-  },
-  tipNumber: {
-    position: "absolute",
-    top: -10,
-    right: 2,
-    fontSize: 46,
-    fontWeight: "800",
-    color: "rgba(255,255,255,0.045)",
-  },
+  tipsRow: { backgroundColor: COLORS.surface, borderRadius: 18, overflow: "hidden" },
+  tipCard: { padding: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.surfaceBorder },
   tipIcon: {
     marginBottom: 10,
   },
@@ -1473,24 +1224,8 @@ const styles = StyleSheet.create({
   },
 
   // --- SEGURIDAD ---
-  securityBanner: {
-    flexDirection: "row",
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: "rgba(200,255,0,0.25)",
-    borderRadius: 16,
-    padding: 14,
-    alignItems: "center",
-  },
-  securityIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: COLORS.limeBg,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
+  securityBanner: { flexDirection: "row", backgroundColor: COLORS.surface, borderRadius: 18, padding: 14, alignItems: "center" },
+  securityIconWrap: { width: 40, height: 40, borderRadius: 14, backgroundColor: "#303032", justifyContent: "center", alignItems: "center", marginRight: 12 },
   securityTextWrap: {
     flex: 1,
   },

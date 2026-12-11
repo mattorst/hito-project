@@ -40,179 +40,60 @@ import {
   getUserIdFromToken,
 } from "@/features/auth/utils/tokenIdentity";
 
-const COLORS = {
-  bg: "#0B0C0D",
-  surface: "#17181B",
-  surfaceBorder: "rgba(255,255,255,0.08)",
-  divider: "rgba(255,255,255,0.08)",
-  ink: "#FFFFFF",
-  inkSecondary: "#9BA1A6",
-  inkTertiary: "#6E7378",
-  lime: "#C6FF4D",
-  limeDim: "rgba(198,255,77,0.12)",
-  limeBorder: "rgba(198,255,77,0.28)",
-  black: "#0B0C0D",
+import { getTrails } from "@/features/parks/services/parksService";
+import { getCachedTrails } from "@/features/parks/storage/catalogStorage";
+
+const C = {
+  bg: "#0B0C0D", card: "#1C1C1E", control: "#262628",
+  text: "#F5F5F7", secondary: "#A1A1A6", muted: "#85858B",
+  separator: "#343436", green: "#A4C78B", blue: "#9DBDE4",
 };
 
-// ---------------------------------------------------------
-// TIPOS PARA IDENTIFICAR EL TREKKING LOCAL
-// ---------------------------------------------------------
+type IconName = keyof typeof Ionicons.glyphMap;
+interface LocalCompletedTrekkingRow { local_id: string; trail_id: number; started_at: string; }
+interface LocalCheckOutRow { occurred_at: string; }
 
-interface LocalCompletedTrekkingRow {
-  local_id: string;
-  trail_id: number;
-  started_at: string;
+function timestamp(value?: string | null) {
+  const t = value ? Date.parse(value) : NaN;
+  return Number.isFinite(t) ? t : null;
 }
-
-interface LocalCheckOutRow {
-  occurred_at: string;
+function formatDate(value?: string | null) {
+  const t = timestamp(value);
+  return t === null ? "Sin fecha" : new Date(t).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" });
 }
-
-// ---------------------------------------------------------
-// BOTÓN VOLVER
-// ---------------------------------------------------------
-
-function BackButton() {
-  return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.roundButton,
-        pressed && styles.pressed,
-      ]}
-      onPress={() => router.back()}
-      hitSlop={8}
-      accessibilityRole="button"
-      accessibilityLabel="Volver"
-    >
-      <Ionicons
-        name="chevron-back"
-        size={20}
-        color={COLORS.ink}
-      />
-    </Pressable>
-  );
+function formatTime(value?: string | null) {
+  const t = timestamp(value);
+  return t === null ? "—" : new Date(t).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
-
-// ---------------------------------------------------------
-// FORMATO DE FECHAS
-// ---------------------------------------------------------
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return date.toLocaleDateString("es-CL", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+function elapsed(start?: string | null, end?: string | null) {
+  const a = timestamp(start), b = timestamp(end);
+  if (a === null || b === null || b < a) return "—";
+  const m = Math.floor((b - a) / 60000);
+  if (!m) return "< 1 min";
+  const h = Math.floor(m / 60);
+  return h ? `${h} h ${m % 60} min` : `${m} min`;
 }
-
-function formatTime(value: string): string {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return date.toLocaleTimeString("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+function statusInfo(value: string) {
+  const status = String(value ?? "").toUpperCase();
+  if (status === "COMPLETED") return { label: "Completado", color: C.green, icon: "checkmark-circle-outline" as const };
+  if (["ACTIVE", "IN_PROGRESS"].includes(status)) return { label: "En curso", color: C.blue, icon: "time-outline" as const };
+  if (["CANCELLED", "CANCELED"].includes(status)) return { label: "Cancelado", color: C.secondary, icon: "close-circle-outline" as const };
+  return { label: value || "Sin estado", color: C.secondary, icon: "ellipse-outline" as const };
 }
-
-// ---------------------------------------------------------
-// ILUSTRACIÓN ORIGINAL
-// ---------------------------------------------------------
-
-function MountainPosterArtwork() {
-  return (
-    <View style={styles.posterArtwork}>
-      <Ionicons
-        name="triangle"
-        size={230}
-        color="rgba(198,255,77,0.065)"
-        style={styles.posterMountainBack}
-      />
-
-      <Ionicons
-        name="triangle"
-        size={175}
-        color="rgba(198,255,77,0.13)"
-        style={styles.posterMountainFront}
-      />
-
-      <Ionicons
-        name="triangle-outline"
-        size={133}
-        color="rgba(198,255,77,0.30)"
-        style={styles.posterMountainLine}
-      />
+function IconButton({ icon, label, onPress, disabled = false, loading = false }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; loading?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={6} style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}>
+    {loading ? <ActivityIndicator color={C.text} /> : <Ionicons name={icon} size={22} color={C.text} />}
+  </Pressable>;
+}
+function DetailRow({ icon, label, value, date, last = false }: { icon: IconName; label: string; value: string; date?: string; last?: boolean }) {
+  return <View style={styles.detailRow}>
+    <View style={styles.rowIcon}><Ionicons name={icon} size={20} color={C.secondary} /></View>
+    <View style={[styles.rowContent, !last && styles.rowDivider]}>
+      <View style={styles.rowLabelBlock}><Text style={styles.rowLabel}>{label}</Text>{date && <Text style={styles.rowDate}>{date}</Text>}</View>
+      <Text style={styles.rowValue}>{value}</Text>
     </View>
-  );
+  </View>;
 }
-
-// ---------------------------------------------------------
-// TARJETA DE CRONOLOGÍA ORIGINAL
-// ---------------------------------------------------------
-
-function TimelineCard({
-  icon,
-  label,
-  date,
-  value,
-  highlighted = false,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  date?: string;
-  value: string;
-  highlighted?: boolean;
-}) {
-  return (
-    <View style={styles.timelineCard}>
-      <View style={styles.timelineIconContainer}>
-        <Ionicons
-          name={icon}
-          size={19}
-          color={
-            highlighted
-              ? COLORS.lime
-              : COLORS.inkSecondary
-          }
-        />
-      </View>
-
-      <Text style={styles.timelineLabel}>
-        {label}
-      </Text>
-
-      <Text
-        style={[
-          styles.timelineValue,
-          highlighted &&
-            styles.timelineValueHighlight,
-        ]}
-      >
-        {value}
-      </Text>
-
-      {date ? (
-        <Text style={styles.timelineDate}>
-          {date}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-// ---------------------------------------------------------
-// PANTALLA PRINCIPAL
-// ---------------------------------------------------------
 
 export default function TrekkingDetailScreen() {
   const { trekkingId } =
@@ -238,6 +119,24 @@ export default function TrekkingDetailScreen() {
 
   const [isSharing, setIsSharing] =
     useState(false);
+
+  const [trailNames, setTrailNames] = useState<Map<number, string>>(new Map());
+
+  useEffect(() => {
+    let active = true;
+    async function loadNames() {
+      try {
+        const cached = await getCachedTrails();
+        if (active) setTrailNames(new Map(cached.map(t => [Number(t.id), t.name])));
+      } catch { /* El detalle sigue disponible sin catálogo local. */ }
+      try {
+        const current = await getTrails();
+        if (active) setTrailNames(previous => new Map([...previous, ...current.map(t => [Number(t.id), t.name] as [number, string])]));
+      } catch { /* Conservar los nombres locales. */ }
+    }
+    void loadNames();
+    return () => { active = false; };
+  }, []);
 
   // -------------------------------------------------------
   // CARGAR DETALLE DEL TREKKING
@@ -321,7 +220,7 @@ export default function TrekkingDetailScreen() {
         await Share.share({
           message:
             `Estoy en ruta: trekking #${trekking.id} ` +
-            `en el Sendero #${trekking.trail}. 🥾`,
+            `en ${trailNames.get(Number(trekking.trail)) || `Sendero #${trekking.trail}`}. 🥾`,
         });
       } catch (err) {
         console.error(
@@ -478,895 +377,105 @@ export default function TrekkingDetailScreen() {
     }
   };
 
-  // -------------------------------------------------------
-  // CARGANDO
-  // -------------------------------------------------------
+  const topBar = (
+    <View style={styles.topBar}>
+      <IconButton icon="chevron-back" label="Volver" onPress={() => router.back()} />
+      <Text style={styles.navTitle}>Detalle</Text>
+      {trekking && !isLoading && !error ? <IconButton icon="share-outline" label="Compartir recorrido" onPress={() => void handleShare()} disabled={isSharing} loading={isSharing} /> : <View style={styles.navSpacer} />}
+    </View>
+  );
 
-  if (isLoading) {
-    return (
-      <SafeAreaView
-        style={styles.center}
-        edges={[
-          "top",
-          "left",
-          "right",
-          "bottom",
-        ]}
-      >
-        <View style={styles.loadingIcon}>
-          <Ionicons
-            name="trail-sign-outline"
-            size={35}
-            color={COLORS.lime}
-          />
-        </View>
-
-        <ActivityIndicator
-          size="small"
-          color={COLORS.lime}
-        />
-
-        <Text style={styles.message}>
-          Preparando tu expedición...
-        </Text>
-      </SafeAreaView>
-    );
+  if (isLoading || error || !trekking) {
+    return <SafeAreaView style={styles.container} edges={["top", "left", "right", "bottom"]}>
+      {topBar}
+      <View style={styles.center}>
+        {isLoading ? <ActivityIndicator color={C.secondary} size="large" /> : <Ionicons name="alert-circle-outline" size={42} color={C.secondary} />}
+        <Text style={styles.emptyTitle}>{isLoading ? "Cargando recorrido…" : "Detalle no disponible"}</Text>
+        {!isLoading && <Text style={styles.emptyMessage}>{error || "Trekking no encontrado."}</Text>}
+      </View>
+    </SafeAreaView>;
   }
 
-  // -------------------------------------------------------
-  // ERROR
-  // -------------------------------------------------------
-
-  if (error || !trekking) {
-    return (
-      <SafeAreaView
-        style={styles.center}
-        edges={[
-          "top",
-          "left",
-          "right",
-          "bottom",
-        ]}
-      >
-        <View style={styles.topRowFixed}>
-          <BackButton />
-        </View>
-
-        <View style={styles.errorContainer}>
-          <View style={styles.emptyIconContainer}>
-            <Ionicons
-              name="alert-circle-outline"
-              size={34}
-              color={COLORS.inkTertiary}
-            />
-          </View>
-
-          <Text style={styles.errorTitle}>
-            No encontramos tu expedición.
-          </Text>
-
-          <Text style={styles.error}>
-            {error ||
-              "Trekking no encontrado."}
-          </Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  const isCompleted =
-    trekking.status?.toUpperCase() ===
-    "COMPLETED";
-
-  // -------------------------------------------------------
-  // INTERFAZ ORIGINAL
-  // -------------------------------------------------------
+  const status = statusInfo(trekking.status);
+  const trailName = trailNames.get(Number(trekking.trail)) || `Sendero #${trekking.trail}`;
+  const completed = String(trekking.status).toUpperCase() === "COMPLETED";
 
   return (
-    <SafeAreaView
-      style={styles.safeContainer}
-      edges={["top", "left", "right"]}
-    >
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingBottom:
-              130 + insets.bottom,
-          },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* HEADER */}
-
-        <View style={styles.topRow}>
-          <BackButton />
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.roundButton,
-              pressed && styles.pressed,
-            ]}
-            onPress={() => void handleShare()}
-            disabled={isSharing}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Compartir expedición"
-          >
-            {isSharing ? (
-              <ActivityIndicator
-                size="small"
-                color={COLORS.lime}
-              />
-            ) : (
-              <Ionicons
-                name="share-outline"
-                size={19}
-                color={COLORS.ink}
-              />
-            )}
-          </Pressable>
-        </View>
-
-        <View style={styles.headerContainer}>
-          <Text style={styles.eyebrow}>
-            HITO / EXPEDICIÓN #{trekking.id}
-          </Text>
-
-          <Text style={styles.title}>
-            Tu recorrido.
-          </Text>
-
-          <Text style={styles.subtitle}>
-            Una aventura que merece ser recordada.
-          </Text>
-        </View>
-
-        {/* POSTER PRINCIPAL */}
-
-        <View style={styles.posterCard}>
-          <MountainPosterArtwork />
-
-          <View style={styles.posterContent}>
-            <View style={styles.posterTopRow}>
-              <View style={styles.posterBrand}>
-                <Ionicons
-                  name="trail-sign-outline"
-                  size={18}
-                  color={COLORS.lime}
-                />
-
-                <Text style={styles.posterBrandText}>
-                  HITO
-                </Text>
-              </View>
-
-              <Text style={styles.posterEdition}>
-                EXPEDITION SERIES
-              </Text>
-            </View>
-
-            <View style={styles.posterMainContent}>
-              <Text style={styles.posterEyebrow}>
-                TU AVENTURA
-              </Text>
-
-              <Text style={styles.posterTitle}>
-                Sendero #{trekking.trail}
-              </Text>
-
-              <View style={styles.posterIdRow}>
-                <Ionicons
-                  name="navigate-outline"
-                  size={15}
-                  color={COLORS.lime}
-                />
-
-                <Text style={styles.posterId}>
-                  Expedición #{trekking.id}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.posterStatusRow}>
-              <View
-                style={[
-                  styles.posterStatusBadge,
-                  isCompleted
-                    ? styles.posterStatusCompleted
-                    : styles.posterStatusProgress,
-                ]}
-              >
-                <Ionicons
-                  name={
-                    isCompleted
-                      ? "checkmark-circle"
-                      : "compass-outline"
-                  }
-                  size={14}
-                  color={
-                    isCompleted
-                      ? COLORS.black
-                      : COLORS.lime
-                  }
-                />
-
-                <Text
-                  style={[
-                    styles.posterStatusText,
-                    {
-                      color: isCompleted
-                        ? COLORS.black
-                        : COLORS.lime,
-                    },
-                  ]}
-                >
-                  {trekking.status}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.posterBottomDivider} />
-
-            <View style={styles.posterBottomRow}>
-              <View>
-                <Text style={styles.posterBottomLabel}>
-                  INICIO DE EXPEDICIÓN
-                </Text>
-
-                <Text style={styles.posterBottomValue}>
-                  {formatDate(
-                    trekking.started_at,
-                  )}
-                </Text>
-              </View>
-
-              <Ionicons
-                name="trail-sign-outline"
-                size={25}
-                color={COLORS.lime}
-              />
-            </View>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      {topBar}
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, { paddingBottom: 130 + insets.bottom }]}>
+        <View style={styles.heading}>
+          <Text style={styles.date}>{formatDate(trekking.started_at)}</Text>
+          <Text accessibilityRole="header" style={styles.title}>{trailName}</Text>
+          <View style={styles.statusLine}>
+            <Ionicons name={status.icon} size={17} color={status.color} />
+            <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
+            <Text style={styles.recordId}>· Registro #{trekking.id}</Text>
           </View>
         </View>
 
-        {/* MENSAJE DE EXPEDICIÓN */}
-
-        <View style={styles.achievementCard}>
-          <View style={styles.achievementIcon}>
-            <Ionicons
-              name={
-                isCompleted
-                  ? "trophy-outline"
-                  : "compass-outline"
-              }
-              size={23}
-              color={COLORS.lime}
-            />
+        <View style={styles.summary}>
+          <View style={styles.metric}>
+            <Ionicons name="time-outline" size={24} color={C.secondary} />
+            <Text style={styles.metricValue}>{elapsed(trekking.started_at, trekking.finished_at)}</Text>
+            <Text style={styles.metricLabel}>Duración registrada</Text>
           </View>
-
-          <View style={styles.achievementText}>
-            <Text style={styles.achievementTitle}>
-              {isCompleted
-                ? "¡Aventura completada!"
-                : "Tu aventura continúa"}
-            </Text>
-
-            <Text style={styles.achievementSubtitle}>
-              {isCompleted
-                ? "Otra expedición en tu historia. Cada paso cuenta."
-                : "Sigue avanzando con calma. El camino continúa."}
-            </Text>
+          <View style={styles.metricDivider} />
+          <View style={styles.metric}>
+            <Ionicons name="location-outline" size={24} color={C.secondary} />
+            <Text style={styles.metricValue}>{trekking.tracking_enabled ? "Habilitado" : "Inactivo"}</Text>
+            <Text style={styles.metricLabel}>Rastreo GPS</Text>
           </View>
         </View>
 
-        {/* CRONOLOGÍA */}
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Cronología
-          </Text>
-
-          <Ionicons
-            name="time-outline"
-            size={18}
-            color={COLORS.inkSecondary}
-          />
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Cronología</Text>
+        <View style={styles.group}>
+          <DetailRow icon="log-in-outline" label="Inicio" value={formatTime(trekking.started_at)} date={formatDate(trekking.started_at)} />
+          <DetailRow icon="flag-outline" label="Retorno estimado" value={formatTime(trekking.estimated_return_time)} date={formatDate(trekking.estimated_return_time)} last={!trekking.finished_at} />
+          {trekking.finished_at && <DetailRow icon="checkmark-circle-outline" label="Finalización" value={formatTime(trekking.finished_at)} date={formatDate(trekking.finished_at)} last />}
         </View>
 
-        <View style={styles.timelineGrid}>
-          <TimelineCard
-            icon="calendar-outline"
-            label="Hora de inicio"
-            value={formatTime(
-              trekking.started_at,
-            )}
-            date={formatDate(
-              trekking.started_at,
-            )}
-          />
-
-          <TimelineCard
-            icon="flag-outline"
-            label="Retorno estimado"
-            value={formatTime(
-              trekking.estimated_return_time,
-            )}
-            date={formatDate(
-              trekking.estimated_return_time,
-            )}
-          />
-
-          {trekking.finished_at && (
-            <TimelineCard
-              icon="checkmark-done-outline"
-              label="Finalizado el"
-              value={formatTime(
-                trekking.finished_at,
-              )}
-              date={formatDate(
-                trekking.finished_at,
-              )}
-              highlighted
-            />
-          )}
-
-          <TimelineCard
-            icon={
-              trekking.tracking_enabled
-                ? "radio-button-on"
-                : "radio-button-off"
-            }
-            label="Rastreo GPS"
-            value={
-              trekking.tracking_enabled
-                ? "Habilitado"
-                : "Inactivo"
-            }
-            highlighted={
-              trekking.tracking_enabled
-            }
-          />
-        </View>
-
-        {/* COMPARTIR */}
-
-        <View style={styles.shareSection}>
-          <View style={styles.shareSectionHeader}>
-            <View style={styles.shareIcon}>
-              <Ionicons
-                name="share-social-outline"
-                size={21}
-                color={COLORS.lime}
-              />
-            </View>
-
-            <View style={styles.shareTextContainer}>
-              <Text style={styles.shareTitle}>
-                Comparte tu aventura
-              </Text>
-
-              <Text style={styles.shareSubtitle}>
-                Cada expedición tiene una historia
-                que contar.
-              </Text>
-            </View>
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.shareButton,
-              pressed && styles.pressed,
-            ]}
-            onPress={() => void handleShare()}
-            disabled={isSharing}
-            accessibilityRole="button"
-          >
-            {isSharing ? (
-              <ActivityIndicator
-                size="small"
-                color={COLORS.black}
-              />
-            ) : (
-              <Ionicons
-                name="share-outline"
-                size={19}
-                color={COLORS.black}
-              />
-            )}
-
-            <Text style={styles.shareButtonText}>
-              {isSharing
-                ? "Preparando..."
-                : "Compartir expedición"}
-            </Text>
-
-            <Ionicons
-              name="arrow-forward"
-              size={18}
-              color={COLORS.black}
-            />
-          </Pressable>
-        </View>
-
-        {/* FOOTER */}
-
-        <View style={styles.footer}>
-          <Ionicons
-            name="trail-sign-outline"
-            size={16}
-            color={COLORS.inkTertiary}
-          />
-
-          <Text style={styles.footerText}>
-            HITO · CADA PASO CUENTA
-          </Text>
-        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Compartir recorrido" accessibilityState={{ disabled: isSharing }} disabled={isSharing} onPress={() => void handleShare()} style={({ pressed }) => [styles.shareButton, pressed && styles.pressed]}>
+          {isSharing ? <ActivityIndicator color={C.bg} /> : <Ionicons name="share-outline" size={21} color={C.bg} />}
+          <Text style={styles.shareText}>{isSharing ? "Preparando…" : completed ? "Compartir resumen" : "Compartir recorrido"}</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-// ---------------------------------------------------------
-// ESTILOS ORIGINALES
-// ---------------------------------------------------------
-
 const styles = StyleSheet.create({
-  safeContainer: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-  },
-
-  pressed: {
-    opacity: 0.78,
-  },
-
-  topRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 27,
-  },
-
-  roundButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: COLORS.surface,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-  },
-
-  headerContainer: {
-    marginBottom: 23,
-  },
-
-  eyebrow: {
-    color: COLORS.lime,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.6,
-    marginBottom: 9,
-  },
-
-  title: {
-    color: COLORS.ink,
-    fontSize: 32,
-    fontWeight: "800",
-    letterSpacing: -1,
-  },
-
-  subtitle: {
-    color: COLORS.inkSecondary,
-    fontSize: 13,
-    marginTop: 7,
-    lineHeight: 19,
-  },
-
-  posterCard: {
-    minHeight: 345,
-    borderRadius: 24,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.limeBorder,
-    overflow: "hidden",
-    marginBottom: 13,
-  },
-
-  posterArtwork: {
-    position: "absolute",
-    right: -25,
-    bottom: 25,
-    width: 280,
-    height: 245,
-    overflow: "hidden",
-  },
-
-  posterMountainBack: {
-    position: "absolute",
-    right: -24,
-    bottom: -50,
-    transform: [{ rotate: "-12deg" }],
-  },
-
-  posterMountainFront: {
-    position: "absolute",
-    right: 83,
-    bottom: -20,
-    transform: [{ rotate: "8deg" }],
-  },
-
-  posterMountainLine: {
-    position: "absolute",
-    right: 12,
-    bottom: 34,
-  },
-
-  posterContent: {
-    flex: 1,
-    padding: 20,
-    justifyContent: "space-between",
-    minHeight: 345,
-  },
-
-  posterTopRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  posterBrand: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-  },
-
-  posterBrandText: {
-    color: COLORS.ink,
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 2,
-  },
-
-  posterEdition: {
-    color: COLORS.inkTertiary,
-    fontSize: 9,
-    fontWeight: "600",
-    letterSpacing: 1.1,
-  },
-
-  posterMainContent: {
-    marginTop: 34,
-    marginBottom: 22,
-  },
-
-  posterEyebrow: {
-    color: COLORS.lime,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.6,
-    marginBottom: 10,
-  },
-
-  posterTitle: {
-    color: COLORS.ink,
-    fontSize: 32,
-    fontWeight: "800",
-    letterSpacing: -1,
-    lineHeight: 39,
-    maxWidth: "90%",
-  },
-
-  posterIdRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    marginTop: 12,
-  },
-
-  posterId: {
-    color: COLORS.inkSecondary,
-    fontSize: 12,
-    fontWeight: "500",
-  },
-
-  posterStatusRow: {
-    flexDirection: "row",
-    marginBottom: 20,
-  },
-
-  posterStatusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 20,
-  },
-
-  posterStatusCompleted: {
-    backgroundColor: COLORS.lime,
-  },
-
-  posterStatusProgress: {
-    backgroundColor: COLORS.limeDim,
-    borderWidth: 1,
-    borderColor: COLORS.limeBorder,
-  },
-
-  posterStatusText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-
-  posterBottomDivider: {
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    marginBottom: 16,
-  },
-
-  posterBottomRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-
-  posterBottomLabel: {
-    color: COLORS.inkTertiary,
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 1,
-    marginBottom: 6,
-  },
-
-  posterBottomValue: {
-    color: COLORS.ink,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-
-  achievementCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 13,
-    padding: 15,
-    backgroundColor: COLORS.surface,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    marginBottom: 29,
-  },
-
-  achievementIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: COLORS.limeDim,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  achievementText: {
-    flex: 1,
-    gap: 5,
-  },
-
-  achievementTitle: {
-    color: COLORS.ink,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-
-  achievementSubtitle: {
-    color: COLORS.inkSecondary,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 14,
-  },
-
-  sectionTitle: {
-    color: COLORS.ink,
-    fontSize: 18,
-    fontWeight: "700",
-    letterSpacing: -0.4,
-  },
-
-  timelineGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 28,
-  },
-
-  timelineCard: {
-    width: "48%",
-    backgroundColor: COLORS.surface,
-    borderRadius: 17,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    minHeight: 147,
-  },
-
-  timelineIconContainer: {
-    width: 33,
-    height: 33,
-    borderRadius: 11,
-    backgroundColor: COLORS.limeDim,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 13,
-  },
-
-  timelineLabel: {
-    color: COLORS.inkSecondary,
-    fontSize: 11,
-    fontWeight: "500",
-    marginBottom: 7,
-  },
-
-  timelineValue: {
-    color: COLORS.ink,
-    fontSize: 19,
-    fontWeight: "700",
-    letterSpacing: -0.4,
-    fontVariant: ["tabular-nums"],
-  },
-
-  timelineValueHighlight: {
-    color: COLORS.lime,
-  },
-
-  timelineDate: {
-    color: COLORS.inkSecondary,
-    fontSize: 10,
-    marginTop: 5,
-  },
-
-  shareSection: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 19,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    gap: 17,
-    marginBottom: 24,
-  },
-
-  shareSectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-
-  shareIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 13,
-    backgroundColor: COLORS.limeDim,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  shareTextContainer: {
-    flex: 1,
-    gap: 4,
-  },
-
-  shareTitle: {
-    color: COLORS.ink,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-
-  shareSubtitle: {
-    color: COLORS.inkSecondary,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-
-  shareButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.lime,
-    borderRadius: 13,
-    minHeight: 51,
-    paddingHorizontal: 15,
-    gap: 10,
-  },
-
-  shareButtonText: {
-    color: COLORS.black,
-    fontSize: 14,
-    fontWeight: "700",
-    flex: 1,
-  },
-
-  footer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 13,
-  },
-
-  footerText: {
-    color: COLORS.inkTertiary,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.3,
-  },
-
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: COLORS.bg,
-    padding: 24,
-  },
-
-  loadingIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 23,
-    backgroundColor: COLORS.surface,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-
-  message: {
-    marginTop: 14,
-    fontSize: 13,
-    color: COLORS.inkSecondary,
-    fontWeight: "500",
-  },
-
-  topRowFixed: {
-    position: "absolute",
-    top: 8,
-    left: 20,
-  },
-
-  emptyIconContainer: {
-    width: 72,
-    height: 72,
-    borderRadius: 23,
-    backgroundColor: COLORS.surface,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 18,
-  },
-
-  errorContainer: {
-    alignItems: "center",
-    padding: 24,
-  },
-
-  errorTitle: {
-    fontSize: 19,
-    fontWeight: "700",
-    color: COLORS.ink,
-    textAlign: "center",
-    marginBottom: 10,
-  },
-
-  error: {
-    color: COLORS.inkSecondary,
-    fontSize: 13,
-    textAlign: "center",
-    lineHeight: 20,
-  },
+  container: { flex: 1, backgroundColor: C.bg },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingVertical: 8, gap: 12 },
+  roundButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" },
+  navSpacer: { width: 44 },
+  navTitle: { color: C.secondary, fontSize: 15, fontWeight: "600" },
+  pressed: { opacity: 0.65 },
+  scroll: { paddingHorizontal: 20, paddingTop: 16 },
+  heading: { gap: 8, marginBottom: 26 },
+  date: { color: C.secondary, fontSize: 13, fontWeight: "500" },
+  title: { color: C.text, fontSize: 32, fontWeight: "700", letterSpacing: -1.1 },
+  statusLine: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: 3 },
+  statusText: { fontSize: 13, fontWeight: "600" },
+  recordId: { color: C.muted, fontSize: 12 },
+  summary: { flexDirection: "row", alignItems: "stretch", backgroundColor: C.card, borderRadius: 20, paddingVertical: 20, marginBottom: 28 },
+  metric: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, gap: 8 },
+  metricDivider: { width: StyleSheet.hairlineWidth, backgroundColor: C.separator, marginVertical: 4 },
+  metricValue: { color: C.text, fontSize: 23, fontWeight: "700", letterSpacing: -0.7, textAlign: "center", fontVariant: ["tabular-nums"] },
+  metricLabel: { color: C.secondary, fontSize: 12, textAlign: "center" },
+  sectionTitle: { color: C.text, fontSize: 20, fontWeight: "700", letterSpacing: -0.4, marginBottom: 12 },
+  group: { backgroundColor: C.card, borderRadius: 18, paddingLeft: 15, paddingRight: 16, marginBottom: 26 },
+  detailRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  rowIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: C.control, alignItems: "center", justifyContent: "center" },
+  rowContent: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 16 },
+  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.separator },
+  rowLabelBlock: { flex: 1, minWidth: 0, gap: 4 },
+  rowLabel: { color: C.text, fontSize: 15, fontWeight: "500" },
+  rowDate: { color: C.secondary, fontSize: 12 },
+  rowValue: { color: C.text, fontSize: 17, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  shareButton: { minHeight: 54, borderRadius: 28, backgroundColor: C.text, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 14 },
+  shareText: { color: C.bg, fontSize: 15, fontWeight: "600", textAlign: "center", flexShrink: 1 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 28, gap: 12 },
+  emptyTitle: { color: C.text, fontSize: 17, fontWeight: "600", textAlign: "center" },
+  emptyMessage: { color: C.secondary, fontSize: 14, textAlign: "center", lineHeight: 21 },
 });
