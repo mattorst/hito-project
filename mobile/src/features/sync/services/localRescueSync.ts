@@ -20,7 +20,7 @@ interface RescueSyncResponse {
     id: number;
     local_id: string;
     trekking_id: number;
-    status: "ACTIVE" | "CANCELLED";
+    status: "ACTIVE" | "CANCELLED" | "COMPLETED";
     started_at: string;
     finished_at: string | null;
   };
@@ -202,7 +202,7 @@ function validateRescue(
 
 async function sendRescue(
   rescue: PendingRescue,
-): Promise<void> {
+): Promise<"ACTIVE" | "CANCELLED" | "COMPLETED"> {
   validateRescue(rescue);
 
   
@@ -244,7 +244,9 @@ const payload = {
     !data ||
     data.local_id.toLowerCase() !==
       rescue.local_id.toLowerCase() ||
-    data.status !== rescue.status ||
+    (data.status !== rescue.status && data.status !== "COMPLETED") ||
+    (data.status === "COMPLETED" &&
+      (!data.finished_at || !Number.isFinite(Date.parse(data.finished_at)))) ||
     data.trekking_id !==
       rescue.trekking_server_id ||
     !Number.isSafeInteger(data.id) ||
@@ -254,6 +256,8 @@ const payload = {
       "Django no confirmó el mismo rescate y estado.",
     );
   }
+
+  return data.status;
 }
 
 // ---------------------------------------------------------
@@ -262,6 +266,7 @@ const payload = {
 
 async function markSynced(
   rescue: PendingRescue,
+  confirmedStatus: "ACTIVE" | "CANCELLED" | "COMPLETED",
 ): Promise<void> {
   const db = await getDatabase();
 
@@ -315,12 +320,14 @@ async function markSynced(
       const update = await tx.runAsync(
         `
         UPDATE local_rescues
-        SET sync_status = 'synced'
+        SET sync_status = 'synced',
+            status = ?
         WHERE local_id = ?
           AND owner_user_id = ?
           AND sync_status = 'pending';
         `,
         [
+          confirmedStatus,
           rescue.local_id,
           rescue.owner_user_id,
         ],
@@ -374,9 +381,10 @@ async function syncPendingRescuesInternal(
 
     for (const rescue of pending) {
       try {
-        await sendRescue(rescue);
+        const confirmedStatus = await sendRescue(rescue);
 
-        await markSynced(rescue);
+        // Conserva requested_at, coordenadas y cancelled_at originales.
+        await markSynced(rescue, confirmedStatus);
 
         result.synchronized += 1;
       } catch (error) {

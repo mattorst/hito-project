@@ -1,4 +1,5 @@
 
+import { ENABLE_QR_PROXIMITY_VALIDATION, validateQrProximity } from "@/features/checkpoints/services/qrProximity";
 import React, {
   useCallback,
   useRef,
@@ -172,6 +173,7 @@ export default function TrekkingCheckInScreen() {
   // esta pantalla vuelva a recibir el foco.
   useFocusEffect(
     useCallback(() => {
+      setCompleted(false);
       void loadData();
     }, [loadData]),
   );
@@ -288,6 +290,11 @@ export default function TrekkingCheckInScreen() {
     setIsProcessing(true);
 
     try {
+      if (ENABLE_QR_PROXIMITY_VALIDATION) {
+        const draft = drafts.find(item => item.local_id === selectedDraftId);
+        if (!draft) throw new Error("Excursión no disponible.");
+        await validateQrProximity(result.data, draft.trail_id);
+      }
       const response = await startTrekkingByQr({
         trekkingLocalId: selectedDraftId,
         ownerUserId,

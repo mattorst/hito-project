@@ -1,4 +1,6 @@
 
+import logging
+
 from django.core.exceptions import (
     ValidationError as DjangoValidationError,
 )
@@ -11,6 +13,17 @@ from rest_framework.views import APIView
 
 from apps.rescues.models import Rescue, RescueStatus
 from apps.trekkings.models import Trekking
+
+logger = logging.getLogger(__name__)
+
+
+def same_original_timestamp(stored, incoming):
+    """Accept exact matches or legacy timestamps truncated to whole seconds."""
+    if stored == incoming:
+        return True
+    if stored is None or incoming is None:
+        return False
+    return stored.microsecond == 0 and stored == incoming.replace(microsecond=0)
 
 
 class RescueSyncSerializer(serializers.Serializer):
@@ -173,20 +186,39 @@ class RescueSyncAPIView(APIView):
                             status.HTTP_409_CONFLICT,
                         )
 
-                    if (
-                        rescue.started_at != data["requested_at"]
-                        or rescue.latitude != data.get("latitude")
-                        or rescue.longitude != data.get("longitude")
-                    ):
+                    differences = [
+                        field
+                        for field, stored, incoming in (
+                            ("requested_at", rescue.started_at, data["requested_at"]),
+                            ("latitude", rescue.latitude, data.get("latitude")),
+                            ("longitude", rescue.longitude, data.get("longitude")),
+                        )
+                        if (
+                            not same_original_timestamp(stored, incoming)
+                            if field == "requested_at"
+                            else stored != incoming
+                        )
+                    ]
+                    if differences:
+                        # Diagnóstico sin coordenadas, fechas ni datos personales.
+                        logger.warning(
+                            "[Hito SOS] Conflicto de datos originales: campos=%s",
+                            ",".join(differences),
+                        )
                         return self.error(
                             "Los datos originales del rescate no coinciden.",
                             status.HTTP_409_CONFLICT,
                         )
 
                     if rescue.status == RescueStatus.COMPLETED:
-                        return self.error(
-                            "El rescate ya fue completado por el personal responsable.",
-                            status.HTTP_409_CONFLICT,
+                        # El cierre remoto prevalece. No modificar ni reactivar.
+                        return Response(
+                            {
+                                "success": True,
+                                "message": "Rescate ya completado por el personal responsable.",
+                                "data": self.result(rescue),
+                            },
+                            status=status.HTTP_200_OK,
                         )
 
                     if (
@@ -210,11 +242,21 @@ class RescueSyncAPIView(APIView):
                 if data["status"] == RescueStatus.CANCELLED:
                     if (
                         rescue.status == RescueStatus.CANCELLED
-                        and rescue.finished_at != data["cancelled_at"]
+                        and not same_original_timestamp(rescue.finished_at, data["cancelled_at"])
                     ):
                         return self.error(
                             "La cancelación existente tiene otra fecha.",
                             status.HTTP_409_CONFLICT,
+                        )
+
+                    if rescue.status == RescueStatus.CANCELLED:
+                        return Response(
+                            {
+                                "success": True,
+                                "message": "Cancelación ya confirmada por Django.",
+                                "data": self.result(rescue),
+                            },
+                            status=status.HTTP_200_OK,
                         )
 
                     rescue.status = RescueStatus.CANCELLED

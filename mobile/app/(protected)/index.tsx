@@ -16,6 +16,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import Svg, { Path } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useAuth } from "@/features/auth/context/AuthContext";
@@ -238,13 +239,24 @@ function ActiveTrekkingCard() {
       style={({ pressed }) => [s.activeCard, pressed && s.pressed]}
     >
       <View style={s.activeIcon}>
-        <Ionicons name="navigate" color={C.bg} size={20} />
+        <Svg width={25} height={25} viewBox="0 0 24 24">
+          <Path
+            d="M20.6 3.4 3.8 10.1 Q2.8 10.5 3.9 11.1 L10.1 13.9 12.9 20.1 Q13.5 21.2 13.9 20.2 Z"
+            fill="#101010"
+            stroke="#101010"
+            strokeWidth={2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </Svg>
       </View>
       <View style={s.activeCopy}>
         <Text style={s.activeTitle}>Trekking en curso</Text>
-        <Text style={s.activeSubtitle}>Volver a la navegación</Text>
+        <Text style={s.activeEyebrow}>Activo</Text>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={C.white} />
+      <View style={s.activeChevron}>
+        <Ionicons name="chevron-forward" size={19} color={C.white} />
+      </View>
     </Pressable>
   );
 }
@@ -380,7 +392,12 @@ export default function ParksScreen() {
                 accessibilityLabel="Abrir mi perfil"
                 style={({ pressed }) => [s.profileButton, pressed && s.pressed]}
               >
-                <Ionicons name="person-outline" size={22} color={C.white} />
+                <Svg width={25} height={25} viewBox="0 0 24 24" accessible={false}>
+                  <Path
+                    d="M12 12.1a4.55 4.55 0 1 0 0-9.1 4.55 4.55 0 0 0 0 9.1ZM4.1 19.4c0-3.6 3.45-5.9 7.9-5.9s7.9 2.3 7.9 5.9v.65c0 .65-.53 1.15-1.18 1.15H5.28c-.65 0-1.18-.5-1.18-1.15Z"
+                    fill={C.white}
+                  />
+                </Svg>
               </Pressable>
             </View>
 
@@ -484,11 +501,36 @@ const s = StyleSheet.create({
   nearbyTextButton: { flexDirection: "row", alignItems: "center", gap: 5 },
   nearbyText: { color: C.lime, fontSize: 11, fontWeight: "700" },
   locationNote: { color: C.secondary, fontSize: 11, lineHeight: 16, marginTop: -10, marginBottom: 18 },
-  activeCard: { flexDirection: "row", gap: 13, alignItems: "center", backgroundColor: C.surface, borderRadius: 18, padding: 14, marginBottom: 20, borderWidth: 1, borderColor: "rgba(198,255,77,0.22)" },
-  activeIcon: { width: 43, height: 43, borderRadius: 14, backgroundColor: C.lime, alignItems: "center", justifyContent: "center" },
-  activeCopy: { flex: 1, gap: 4 },
+  activeCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+    backgroundColor: "#080808",
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: "#303030",
+  },
+  activeIcon: {
+    width: 43,
+    height: 43,
+    borderRadius: 14,
+    backgroundColor: "#F5F5F7",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activeCopy: { flex: 1, minWidth: 0, gap: 4 },
+  activeEyebrow: { color: "#A1A1A6", fontSize: 12, fontWeight: "500" },
   activeTitle: { color: C.white, fontSize: 14, fontWeight: "700" },
-  activeSubtitle: { color: C.secondary, fontSize: 12 },
+  activeChevron: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#242424",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 16 },
   sectionTitle: { color: C.white, fontSize: 21, fontWeight: "700", letterSpacing: -0.5 },
   sectionCount: { color: C.muted, fontSize: 11 },
