@@ -10,7 +10,8 @@ class CustomUser(AbstractUser):
     extenderlo sin migraciones complejas en el futuro.
     """
 
-    pass
+    privacy_policy_version = models.CharField(max_length=32, blank=True, default="")
+    privacy_accepted_at = models.DateTimeField(null=True, blank=True, editable=False)
 
 class RangerInvitation(models.Model):
     email = models.EmailField()

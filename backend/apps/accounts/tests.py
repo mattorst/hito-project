@@ -5,6 +5,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from django.core.cache import cache
+from .privacy import PRIVACY_POLICY_VERSION
 
 
 User = get_user_model()
@@ -21,6 +22,8 @@ class RegisterAPITests(APITestCase):
             "email": "excursionista@example.com",
             "password": "Bosque#72Luna!Roca",
             "password_confirm": "Bosque#72Luna!Roca",
+            "privacy_accepted": True,
+            "privacy_policy_version": PRIVACY_POLICY_VERSION,
         }
 
     def test_register_success(self):
@@ -34,6 +37,8 @@ class RegisterAPITests(APITestCase):
 
         user = User.objects.get(username="excursionista_prueba")
 
+        self.assertEqual(user.privacy_policy_version, PRIVACY_POLICY_VERSION)
+        self.assertIsNotNone(user.privacy_accepted_at)
         self.assertTrue(user.check_password("Bosque#72Luna!Roca"))
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
@@ -122,3 +127,40 @@ class RegisterAPITests(APITestCase):
 
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
+
+    def test_privacy_required(self):
+        data = {**self.valid_data, "privacy_accepted": False}
+        response = self.client.post(self.url, data, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("privacy_accepted", response.data)
+        self.assertFalse(User.objects.filter(username=data["username"]).exists())
+
+    def test_privacy_wrong_version(self):
+        data = {**self.valid_data, "privacy_policy_version": "old"}
+        response = self.client.post(self.url, data, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("privacy_policy_version", response.data)
+
+    def test_privacy_missing(self):
+        data = dict(self.valid_data)
+        del data["privacy_accepted"]
+        response = self.client.post(self.url, data, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("privacy_accepted", response.data)
+
+
+class PrivacyAcceptanceTests(APITestCase):
+    def test_existing_user_acceptance_is_idempotent(self):
+        user = User.objects.create_user(username="privacy_test")
+        url = reverse("privacy-acceptance")
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.client.force_authenticate(user=user)
+        self.assertIsNone(self.client.get(url).data["accepted_at"])
+        data = {"privacy_accepted": True, "privacy_policy_version": PRIVACY_POLICY_VERSION}
+        first = self.client.post(url, data, format="json")
+        self.assertEqual(first.status_code, 200)
+        user.refresh_from_db()
+        self.assertIsNotNone(user.privacy_accepted_at)
+        self.assertEqual(user.privacy_policy_version, PRIVACY_POLICY_VERSION)
+        second = self.client.post(url, data, format="json")
+        self.assertEqual(second.data["accepted_at"], first.data["accepted_at"])
