@@ -7,6 +7,7 @@ import {
 
 import {
   ActivityIndicator,
+  BackHandler,
   Pressable,
   ScrollView,
   StatusBar,
@@ -23,6 +24,7 @@ import {
 import {
   router,
   useFocusEffect,
+  useLocalSearchParams,
 } from "expo-router";
 
 import {
@@ -61,8 +63,8 @@ const C = {
   secondary: "#A0A2A6",
   muted: "#777B80",
 
-  lime: "#C6FF4D",
-  limeDim: "rgba(198,255,77,0.09)",
+  lime: "#F4F4F5",
+  limeDim: "rgba(255,255,255,0.07)",
 
   border: "rgba(255,255,255,0.09)",
   divider: "rgba(255,255,255,0.08)",
@@ -487,8 +489,8 @@ function ReportCard({
         <View style={styles.headingCopy}>
           <Text style={styles.reportCategory}>
             {isRescue
-              ? "SOLICITUD SOS"
-              : "REPORTE DE INCIDENTE"}
+              ? "Solicitud SOS"
+              : "Incidente"}
           </Text>
 
           <Text style={styles.reportTitle}>
@@ -520,7 +522,7 @@ function ReportCard({
       {report.description ? (
         <View style={styles.reportDescriptionBox}>
           <Text style={styles.smallLabel}>
-            DESCRIPCIÓN
+            Descripción
           </Text>
 
           <Text style={styles.reportDescription}>
@@ -625,12 +627,34 @@ export default function ReportStatusesScreen() {
   } = useAuth();
 
   const insets = useSafeAreaInsets();
+  const { mode, from } = useLocalSearchParams<{ mode?: string; from?: string }>();
+  const fixedMode = mode === "incident" || mode === "rescue" ? mode : null;
+  const fromProfile = from === "profile";
+  const goBack = useCallback(() => {
+    if (fromProfile) {
+      router.navigate("/(protected)/profile");
+    } else if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.navigate("/(protected)");
+    }
+  }, [fromProfile]);
+
+  useFocusEffect(useCallback(() => {
+    if (!fromProfile) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      goBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [fromProfile, goBack]));
 
   const [reports, setReports] =
     useState<TrackedReport[]>([]);
 
-  const [filter, setFilter] =
+  const [selectedFilter, setFilter] =
     useState<ReportFilter>("all");
+  const filter = fixedMode ?? selectedFilter;
 
   const [loading, setLoading] =
     useState(true);
@@ -812,7 +836,7 @@ export default function ReportStatusesScreen() {
 
       <View style={styles.navigation}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={goBack}
           accessibilityRole="button"
           accessibilityLabel="Volver"
           hitSlop={10}
@@ -829,7 +853,7 @@ export default function ReportStatusesScreen() {
         </Pressable>
 
         <Text style={styles.navigationTitle}>
-          Mis reportes
+          {fixedMode ? "Mi perfil" : "Mis reportes"}
         </Text>
 
         <View style={styles.navigationSpacer} />
@@ -850,6 +874,17 @@ export default function ReportStatusesScreen() {
           },
         ]}
       >
+        {fixedMode ? (
+          <View style={styles.intro}>
+            <Text style={styles.pageTitle} accessibilityRole="header">
+              {fixedMode === "incident" ? "Mis incidentes" : "Solicitudes SOS"}
+            </Text>
+            <Text style={styles.pageSubtitle}>
+              {loading ? "Consultando registros…" : `${visibleReports.length} ${visibleReports.length === 1 ? "registro" : "registros"}`}
+            </Text>
+          </View>
+        ) : (
+          <>
         {/* PRESENTACIÓN */}
 
         <View style={styles.intro}>
@@ -947,6 +982,9 @@ export default function ReportStatusesScreen() {
             />
           </View>
         </View>
+
+          </>
+        )}
 
         {/* ACTUALIZAR */}
 
@@ -1143,7 +1181,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     backgroundColor: C.limeDim,
     borderWidth: 1,
-    borderColor: "rgba(198,255,77,0.13)",
+    borderColor: "rgba(255,255,255,0.10)",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 18,
@@ -1370,9 +1408,9 @@ const styles = StyleSheet.create({
 
   reportCategory: {
     color: C.muted,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1.2,
+    fontSize: 11,
+    fontWeight: "500",
+    letterSpacing: 0,
   },
 
   reportTitle: {
@@ -1429,9 +1467,9 @@ const styles = StyleSheet.create({
 
   smallLabel: {
     color: C.muted,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1.1,
+    fontSize: 11,
+    fontWeight: "500",
+    letterSpacing: 0,
   },
 
   reportDescription: {
@@ -1465,10 +1503,10 @@ const styles = StyleSheet.create({
   // MENSAJES
 
   messagesSection: {
-    backgroundColor: "#1A211C",
+    backgroundColor: "#202123",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(198,255,77,0.15)",
+    borderColor: "rgba(255,255,255,0.09)",
     paddingHorizontal: 14,
     paddingVertical: 14,
     gap: 12,
@@ -1509,7 +1547,7 @@ const styles = StyleSheet.create({
     height: 24,
     paddingHorizontal: 6,
     borderRadius: 8,
-    backgroundColor: "rgba(198,255,77,0.10)",
+    backgroundColor: "rgba(255,255,255,0.08)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1531,7 +1569,7 @@ const styles = StyleSheet.create({
   },
 
   messageDate: {
-    color: "#A6B5A7",
+    color: "#A0A2A6",
     fontSize: 10,
   },
 
