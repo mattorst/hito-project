@@ -128,6 +128,12 @@ const INACAP_PHOTOS = [
   require("../../../../assets/demo/inacap/inacap-3.jpg"),
 ];
 
+const BASE_TORRES_PHOTOS = [
+  require("@/assets/images/base-torres/t1.jpg"),
+  require("@/assets/images/base-torres/t2.jpg"),
+  require("@/assets/images/base-torres/t3.jpg"),
+];
+
 const isInacapDemoTrail = (trailName?: string) =>
   (trailName ?? "").trim().toLowerCase().normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "") === "circuito academico - demo";
@@ -139,6 +145,10 @@ const getTrailPhotos = (trailName?: string) => {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
+
+  if (name.includes("base torres")) {
+    return BASE_TORRES_PHOTOS;
+  }
 
   if (name.includes("bolson")) {
     return EL_BOLSON_PHOTOS;
