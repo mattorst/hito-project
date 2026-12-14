@@ -1,4 +1,3 @@
-
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -24,11 +23,16 @@ import type { TrekkingCompanion } from "@/features/trekking/types";
 
 const C = {
   bg: "#0B0C0D",
-  surface: "#1C1C1E",
+  surface: "#151517",
+  surfaceSoft: "#1D1D20",
+  surfaceElevated: "#232326",
   border: "rgba(255,255,255,0.10)",
+  borderStrong: "rgba(255,255,255,0.18)",
   white: "#FFFFFF",
-  muted: "#8E8E93",
-  lime: "#C6FF4D",
+  textPrimary: "#F5F5F7",
+  textSecondary: "#B8B8BE",
+  textMuted: "#8E8E93",
+  black: "#0B0C0D",
   danger: "#FF6B5E",
 };
 
@@ -54,10 +58,7 @@ export default function PrepareTrekkingScreen() {
   const { activeTrekking, accessToken } = useAuth();
 
   const [mode, setMode] = useState<Mode>("solo");
-  const [companions, setCompanions] = useState<
-    TrekkingCompanion[]
-  >([]);
-
+  const [companions, setCompanions] = useState<TrekkingCompanion[]>([]);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
 
@@ -215,30 +216,39 @@ export default function PrepareTrekkingScreen() {
             onPress={() => router.back()}
             style={styles.back}
           >
-            <Ionicons
-              name="chevron-back"
-              size={22}
-              color={C.white}
-            />
+            <View style={styles.backIconWrap}>
+              <Ionicons
+                name="chevron-back"
+                size={18}
+                color={C.white}
+              />
+            </View>
             <Text style={styles.backText}>Volver</Text>
           </Pressable>
 
           <Text style={styles.eyebrow}>
-            PREPARAR EXCURSIÓN
+            Excursión preparada
           </Text>
 
           <Text style={styles.title}>
-            ¿Cómo realizarás tu ruta?
+            Define tu salida
           </Text>
 
-          <Text style={styles.subtitle}>
-            {trailName || "Sendero seleccionado"}
-          </Text>
+          <View style={styles.trailPill}>
+            <Ionicons
+              name="navigate"
+              size={14}
+              color={C.white}
+            />
+            <Text style={styles.trailPillText}>
+              {trailName || "Sendero seleccionado"}
+            </Text>
+          </View>
 
           <Text style={styles.description}>
-            Indica si realizarás el recorrido solo o acompañado.
-            Esta información ayudará a registrar correctamente
-            a las personas de tu excursión.
+            Selecciona si harás la ruta solo o en grupo.
+            Si agregas acompañantes, sus datos quedarán listos
+            antes del check-in.
           </Text>
 
           <View style={styles.modeRow}>
@@ -249,22 +259,24 @@ export default function PrepareTrekkingScreen() {
               ]}
               onPress={() => selectMode("solo")}
             >
-              <Ionicons
-                name="person-outline"
-                size={26}
-                color={
-                  mode === "solo" ? C.lime : C.white
-                }
-              />
+              <View style={styles.modeIconWrap}>
+                <Ionicons
+                  name={mode === "solo" ? "person" : "person-outline"}
+                  size={22}
+                  color={C.white}
+                />
+              </View>
+
               <Text style={styles.modeTitle}>Voy solo</Text>
               <Text style={styles.modeSubtitle}>
                 1 persona
               </Text>
+
               {mode === "solo" && (
                 <Ionicons
                   name="checkmark-circle"
                   size={20}
-                  color={C.lime}
+                  color={C.white}
                   style={styles.modeCheck}
                 />
               )}
@@ -277,24 +289,24 @@ export default function PrepareTrekkingScreen() {
               ]}
               onPress={() => selectMode("group")}
             >
-              <Ionicons
-                name="people-outline"
-                size={26}
-                color={
-                  mode === "group" ? C.lime : C.white
-                }
-              />
-              <Text style={styles.modeTitle}>
-                Voy en grupo
-              </Text>
+              <View style={styles.modeIconWrap}>
+                <Ionicons
+                  name={mode === "group" ? "people" : "people-outline"}
+                  size={22}
+                  color={C.white}
+                />
+              </View>
+
+              <Text style={styles.modeTitle}>Voy en grupo</Text>
               <Text style={styles.modeSubtitle}>
                 2 o más personas
               </Text>
+
               {mode === "group" && (
                 <Ionicons
                   name="checkmark-circle"
                   size={20}
-                  color={C.lime}
+                  color={C.white}
                   style={styles.modeCheck}
                 />
               )}
@@ -304,6 +316,14 @@ export default function PrepareTrekkingScreen() {
           {mode === "group" && (
             <View style={styles.groupSection}>
               <View style={styles.sectionHeader}>
+                <View style={styles.sectionHeaderIcon}>
+                  <Ionicons
+                    name="people"
+                    size={18}
+                    color={C.white}
+                  />
+                </View>
+
                 <View style={styles.flex}>
                   <Text style={styles.sectionTitle}>
                     Acompañantes
@@ -320,19 +340,25 @@ export default function PrepareTrekkingScreen() {
                   style={styles.companionCard}
                 >
                   <View style={styles.companionHeader}>
-                    <Text style={styles.companionTitle}>
-                      Acompañante {index + 1}
-                    </Text>
+                    <View>
+                      <Text style={styles.companionTitle}>
+                        Acompañante {index + 1}
+                      </Text>
+                      <Text style={styles.companionCaption}>
+                        Información básica y contacto de emergencia
+                      </Text>
+                    </View>
 
                     <Pressable
                       onPress={() =>
                         removeCompanion(companion.local_id)
                       }
                       hitSlop={12}
+                      style={styles.deleteButton}
                     >
                       <Ionicons
                         name="trash-outline"
-                        size={20}
+                        size={18}
                         color={C.danger}
                       />
                     </Pressable>
@@ -341,7 +367,7 @@ export default function PrepareTrekkingScreen() {
                   <TextInput
                     style={styles.input}
                     placeholder="Nombre"
-                    placeholderTextColor={C.muted}
+                    placeholderTextColor={C.textMuted}
                     value={companion.first_name}
                     onChangeText={(value) =>
                       updateCompanion(
@@ -356,7 +382,7 @@ export default function PrepareTrekkingScreen() {
                   <TextInput
                     style={styles.input}
                     placeholder="Apellido"
-                    placeholderTextColor={C.muted}
+                    placeholderTextColor={C.textMuted}
                     value={companion.last_name}
                     onChangeText={(value) =>
                       updateCompanion(
@@ -418,7 +444,7 @@ export default function PrepareTrekkingScreen() {
                   <TextInput
                     style={styles.input}
                     placeholder="Nombre del contacto"
-                    placeholderTextColor={C.muted}
+                    placeholderTextColor={C.textMuted}
                     value={
                       companion.emergency_contact_name
                     }
@@ -435,7 +461,7 @@ export default function PrepareTrekkingScreen() {
                   <TextInput
                     style={styles.input}
                     placeholder="Teléfono de emergencia"
-                    placeholderTextColor={C.muted}
+                    placeholderTextColor={C.textMuted}
                     keyboardType="phone-pad"
                     value={
                       companion.emergency_contact_phone
@@ -455,11 +481,13 @@ export default function PrepareTrekkingScreen() {
                 style={styles.addButton}
                 onPress={addCompanion}
               >
-                <Ionicons
-                  name="add-circle-outline"
-                  size={21}
-                  color={C.lime}
-                />
+                <View style={styles.addButtonIcon}>
+                  <Ionicons
+                    name="add"
+                    size={18}
+                    color={C.white}
+                  />
+                </View>
                 <Text style={styles.addText}>
                   Agregar acompañante
                 </Text>
@@ -468,7 +496,15 @@ export default function PrepareTrekkingScreen() {
           )}
 
           <View style={styles.summary}>
-            <View>
+            <View style={styles.summaryIconWrap}>
+              <Ionicons
+                name="people"
+                size={18}
+                color={C.white}
+              />
+            </View>
+
+            <View style={styles.summaryInfo}>
               <Text style={styles.summaryLabel}>
                 Personas registradas
               </Text>
@@ -491,13 +527,13 @@ export default function PrepareTrekkingScreen() {
             disabled={saving}
           >
             {saving ? (
-              <ActivityIndicator color={C.bg} />
+              <ActivityIndicator color={C.black} />
             ) : (
               <>
                 <Ionicons
-                  name="save-outline"
-                  size={19}
-                  color={C.bg}
+                  name="checkmark-circle"
+                  size={18}
+                  color={C.black}
                 />
                 <Text style={styles.saveText}>
                   Guardar preparación
@@ -518,221 +554,363 @@ export default function PrepareTrekkingScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+
   container: {
     flex: 1,
     backgroundColor: C.bg,
   },
+
   content: {
     paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 48,
+    paddingTop: 10,
+    paddingBottom: 52,
   },
+
   back: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
-    marginBottom: 30,
-    gap: 4,
+    gap: 10,
+    marginBottom: 26,
   },
+
+  backIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
   backText: {
-    color: C.white,
-    fontSize: 15,
-  },
-  eyebrow: {
-    color: C.lime,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 2,
-    marginBottom: 12,
-  },
-  title: {
-    color: C.white,
-    fontSize: 29,
-    fontWeight: "800",
-    letterSpacing: -0.7,
-  },
-  subtitle: {
-    color: C.lime,
-    fontSize: 15,
-    fontWeight: "600",
-    marginTop: 8,
-  },
-  description: {
-    color: C.muted,
+    color: C.textPrimary,
     fontSize: 14,
-    lineHeight: 21,
-    marginTop: 14,
-    marginBottom: 25,
+    fontWeight: "600",
   },
+
+  eyebrow: {
+    color: C.textMuted,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    marginBottom: 10,
+  },
+
+  title: {
+    color: C.textPrimary,
+    fontSize: 30,
+    fontWeight: "800",
+    letterSpacing: -0.8,
+  },
+
+  trailPill: {
+    marginTop: 12,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: C.surfaceSoft,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+
+  trailPillText: {
+    color: C.white,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+
+  description: {
+    color: C.textSecondary,
+    fontSize: 14,
+    lineHeight: 22,
+    marginTop: 16,
+    marginBottom: 24,
+  },
+
   modeRow: {
     flexDirection: "row",
     gap: 12,
   },
+
   modeCard: {
     flex: 1,
-    minHeight: 132,
+    minHeight: 136,
     padding: 16,
-    justifyContent: "center",
+    justifyContent: "space-between",
     backgroundColor: C.surface,
     borderWidth: 1,
     borderColor: C.border,
-    borderRadius: 18,
-    gap: 8,
+    borderRadius: 22,
   },
+
   modeSelected: {
-    borderColor: C.lime,
-    backgroundColor: "#26301D",
+    borderColor: C.borderStrong,
+    backgroundColor: C.surfaceElevated,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    elevation: 6,
   },
+
+  modeIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+
   modeTitle: {
-    color: C.white,
+    color: C.textPrimary,
     fontSize: 15,
     fontWeight: "700",
   },
+
   modeSubtitle: {
-    color: C.muted,
+    color: C.textMuted,
     fontSize: 12,
+    marginTop: 4,
   },
+
   modeCheck: {
     position: "absolute",
     right: 12,
     top: 12,
   },
+
   groupSection: {
     marginTop: 28,
   },
+
   sectionHeader: {
     flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
     marginBottom: 14,
   },
+
+  sectionHeaderIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: C.surfaceSoft,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
   sectionTitle: {
-    color: C.white,
-    fontSize: 19,
+    color: C.textPrimary,
+    fontSize: 18,
     fontWeight: "700",
   },
+
   sectionSubtitle: {
-    color: C.muted,
+    color: C.textMuted,
     fontSize: 13,
-    marginTop: 5,
+    marginTop: 3,
   },
+
   companionCard: {
     backgroundColor: C.surface,
     padding: 16,
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: C.border,
     marginBottom: 14,
     gap: 10,
   },
+
   companionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
+    alignItems: "flex-start",
+    marginBottom: 6,
   },
+
   companionTitle: {
-    color: C.white,
+    color: C.textPrimary,
     fontSize: 15,
     fontWeight: "700",
   },
+
+  companionCaption: {
+    color: C.textMuted,
+    fontSize: 12,
+    marginTop: 3,
+  },
+
+  deleteButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,107,94,0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(255,107,94,0.16)",
+  },
+
   input: {
     backgroundColor: C.bg,
-    color: C.white,
+    color: C.textPrimary,
     borderWidth: 1,
     borderColor: C.border,
-    borderRadius: 12,
+    borderRadius: 16,
     paddingHorizontal: 14,
-    paddingVertical: 13,
+    paddingVertical: 14,
     fontSize: 14,
   },
+
   fieldLabel: {
-    color: C.muted,
+    color: C.textSecondary,
     fontSize: 12,
     fontWeight: "600",
     marginTop: 8,
   },
+
   sexRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
   },
+
   sexChip: {
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 10,
+    paddingVertical: 10,
+    borderRadius: 12,
     backgroundColor: C.bg,
     borderWidth: 1,
     borderColor: C.border,
   },
+
   sexChipSelected: {
-    borderColor: C.lime,
+    backgroundColor: C.white,
+    borderColor: C.white,
   },
+
   sexText: {
-    color: C.muted,
+    color: C.textSecondary,
     fontSize: 12,
+    fontWeight: "600",
   },
+
   sexTextSelected: {
-    color: C.lime,
+    color: C.black,
   },
+
   addButton: {
+    marginTop: 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 9,
-    padding: 16,
-    borderRadius: 14,
+    gap: 10,
+    paddingVertical: 15,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    backgroundColor: "transparent",
     borderWidth: 1,
-    borderColor: "rgba(198,255,77,0.35)",
-    borderStyle: "dashed",
+    borderColor: C.borderStrong,
   },
+
+  addButtonIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
   addText: {
-    color: C.lime,
+    color: C.textPrimary,
     fontSize: 14,
     fontWeight: "700",
   },
+
   summary: {
     backgroundColor: C.surface,
-    padding: 18,
-    borderRadius: 16,
-    marginTop: 26,
+    padding: 16,
+    borderRadius: 20,
+    marginTop: 28,
     marginBottom: 18,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
+    borderWidth: 1,
+    borderColor: C.border,
   },
+
+  summaryIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: C.surfaceSoft,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  summaryInfo: {
+    flex: 1,
+  },
+
   summaryLabel: {
-    color: C.white,
+    color: C.textPrimary,
     fontSize: 14,
     fontWeight: "700",
   },
+
   summaryHint: {
-    color: C.muted,
+    color: C.textMuted,
     fontSize: 12,
-    marginTop: 5,
+    marginTop: 4,
   },
+
   summaryCount: {
-    color: C.lime,
-    fontSize: 30,
+    color: C.white,
+    fontSize: 28,
     fontWeight: "800",
+    letterSpacing: -0.6,
   },
+
   saveButton: {
-    backgroundColor: C.lime,
-    height: 54,
-    borderRadius: 15,
+    backgroundColor: C.white,
+    height: 56,
+    borderRadius: 18,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
   },
+
   disabled: {
     opacity: 0.6,
   },
+
   saveText: {
-    color: C.bg,
+    color: C.black,
     fontSize: 15,
     fontWeight: "800",
   },
+
   footerNote: {
-    color: C.muted,
+    color: C.textMuted,
     fontSize: 12,
     textAlign: "center",
     lineHeight: 18,
