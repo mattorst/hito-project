@@ -301,7 +301,7 @@ export default function IncidentScreen() {
   return (
     <SafeAreaView style={styles.safeContainer} edges={["top", "left", "right"]}>
       <ScrollView
-        contentContainerStyle={[styles.container, { paddingBottom: 40 + insets.bottom }]}
+        contentContainerStyle={[styles.container, { paddingBottom: 140 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
