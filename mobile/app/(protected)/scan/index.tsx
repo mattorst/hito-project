@@ -3,7 +3,6 @@ import { useCallback, useRef, useState } from "react";
 
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -217,7 +216,7 @@ export default function ScanScreen() {
       // No aceptamos una segunda lectura mientras
       // la primera se está procesando.
 
-      if (scanLockRef.current) {
+      if (scanLockRef.current || !hasActiveTrekking) {
         return;
       }
 
@@ -252,43 +251,28 @@ export default function ScanScreen() {
 
       router.back();
     },
-    [setScannedQr],
+    [setScannedQr, hasActiveTrekking],
   );
 
-  // --------------------------------------------------
-  // ABRIR CHECK-IN DE TREKKING
-  // --------------------------------------------------
-
-  const handleOpenCheckIn = () => {
-    if (scanLockRef.current) return;
-
-    // Pausar también durante la advertencia para evitar lecturas accidentales.
-    scanLockRef.current = true;
-    setIsScanning(false);
-
-    if (
-      activeLocalTrekking?.trekking.status === "IN_PROGRESS" ||
-      activeTrekking?.status === "IN_PROGRESS"
-    ) {
-      Alert.alert(
-        "Trekking en curso",
-        "Ya tienes un recorrido activo. Debes finalizarlo antes de iniciar uno nuevo.",
-        [{
-          text: "Entendido",
-          onPress: () => {
-            scanLockRef.current = false;
-            setIsScanning(true);
-          },
-        }],
-        { cancelable: false },
-      );
-      return;
-    }
-
-    router.push(
-      "/(protected)/trekking/check-in",
+  if (!hasActiveTrekking) {
+    return (
+      <SafeAreaView style={styles.permissionScreen}>
+        <View style={styles.header}>
+          <BackButton />
+          <Text style={styles.title}>Escanear QR</Text>
+          <View style={styles.spacer} />
+        </View>
+        <View style={styles.permissionContent}>
+          <Ionicons name="scan" size={48} color={COLORS.white} />
+          <Text style={styles.permissionTitle}>Sin trekking en curso</Text>
+          <Text style={styles.subtitle}>Realiza el Check-In desde tus excursiones preparadas en Inicio.</Text>
+        </View>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.cancelButton}>
+          <Text style={styles.cancelText}>Volver</Text>
+        </Pressable>
+      </SafeAreaView>
     );
-  };
+  }
 
   if (!permission || !permission.granted) {
     return (
@@ -338,10 +322,6 @@ export default function ScanScreen() {
             <Ionicons name={hasActiveTrekking ? "trail-sign-outline" : "shield-checkmark-outline"} size={16} color={COLORS.lime} />
             <Text style={styles.statusText}>{hasActiveTrekking ? "Trekking en curso · Escanea un checkpoint" : "Escaneo disponible sin conexión"}</Text>
           </View>
-          <Pressable accessibilityRole="button" onPress={handleOpenCheckIn} style={({pressed}) => [styles.primaryButton, pressed && styles.pressed]}>
-            <Text style={styles.primaryText}>Iniciar trekking con QR</Text>
-            <Ionicons name="arrow-forward" size={18} color={COLORS.bg} />
-          </Pressable>
           <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.cancelButton}>
             <Text style={styles.cancelText}>Cancelar</Text>
           </Pressable>

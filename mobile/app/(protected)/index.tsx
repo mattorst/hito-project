@@ -14,13 +14,15 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import Svg, { Path } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useParks } from "@/features/parks/hooks/useParks";
+import { getUserIdFromToken } from "@/features/auth/utils/tokenIdentity";
+import { getLocalTrekkingDrafts } from "@/features/trekking/storage/trekkingGroupStorage";
+import Svg, { Path } from "react-native-svg";
 
 const C = {
   bg: "#090A0B",
@@ -236,36 +238,116 @@ function ActiveTrekkingCard() {
       onPress={() => router.push("/(protected)/trekking")}
       accessibilityRole="button"
       accessibilityLabel="Continuar trekking en curso"
-      style={({ pressed }) => [s.activeCard, pressed && s.pressed]}
+      style={({ pressed }) => [
+        s.activeCard,
+        pressed && s.pressed,
+      ]}
     >
-      <View style={s.activeIcon}>
-        <Svg width={25} height={25} viewBox="0 0 24 24">
+      <View style={s.actionIcon}>
+        <Svg width={28} height={28} viewBox="0 0 24 24">
           <Path
-            d="M20.6 3.4 3.8 10.1 Q2.8 10.5 3.9 11.1 L10.1 13.9 12.9 20.1 Q13.5 21.2 13.9 20.2 Z"
-            fill="#101010"
-            stroke="#101010"
-            strokeWidth={2}
+            d="M19.5 3C20.5 2.6 21.4 3.5 21 4.5L14.5 20.3C14 21.5 12.3 21.3 12 20L10.1 13.9L4 12C2.7 11.7 2.5 10 3.7 9.5Z"
+            fill="#FFFFFF"
+            stroke="#FFFFFF"
+            strokeWidth={1.8}
             strokeLinejoin="round"
             strokeLinecap="round"
           />
         </Svg>
       </View>
-      <View style={s.activeCopy}>
-        <Text style={s.activeTitle}>Trekking en curso</Text>
-        <Text style={s.activeEyebrow}>Activo</Text>
-      </View>
-      <View style={s.activeChevron}>
-        <Ionicons name="chevron-forward" size={19} color={C.white} />
-      </View>
+
+      <Text style={s.activeTitle}>
+        Trekking en curso
+      </Text>
+
+      <Ionicons
+        name="chevron-forward"
+        size={21}
+        color={C.white}
+      />
+    </Pressable>
+  );
+}
+
+function PreparedExcursionsCard({ count, loading, failed, onPress }: {
+  count: number | null;
+  loading: boolean;
+  failed: boolean;
+  onPress: () => void;
+}) {
+  const subtitle = loading ? "Consultando preparaciones…" : failed
+    ? "Consulta tus excursiones guardadas"
+    : count === null ? "Consulta tus excursiones guardadas"
+    : count === 0 ? "Aún no tienes excursiones preparadas"
+    : count === 1 ? "1 lista para comenzar"
+    : `${count} listas para comenzar`;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Excursiones preparadas. ${subtitle}`}
+      style={({ pressed }) => [s.preparedCard, pressed && s.pressed]}
+    >
+      <View style={s.actionIcon}>
+  <Svg width={27} height={27} viewBox="0 0 24 24">
+    <Path
+      d="M2 5.5L7.5 3V18.5L3.5 20.5Q1 21.5 1 19V7Q1 6 2 5.5Z M9 3L15 5.5V21L9 18.5Z M16.5 5.5L21 3.5Q23 2.5 23 5V17.5Q23 18.5 22 19L16.5 21Z"
+      fill="#FFFFFF"
+    />
+  </Svg>
+</View>
+      <Text style={s.preparedTitle}>Excursiones preparadas</Text>
+      {loading ? (
+        <ActivityIndicator size="small" color={C.lime} />
+      ) : count !== null && !failed ? (
+        <View style={s.preparedBadge}>
+          <Text style={s.preparedBadgeText}>{count}</Text>
+        </View>
+      ) : (
+        <Ionicons name="alert-circle" size={19} color={C.secondary} />
+      )}
+      <Ionicons name="chevron-forward" size={21} color={C.white} />
     </Pressable>
   );
 }
 
 export default function ParksScreen() {
-  const { activeTrekking, activeLocalTrekking } = useAuth();
+  const { accessToken, activeTrekking, activeLocalTrekking } = useAuth();
   const { parks, isLoading, error, reload } = useParks();
   const insets = useSafeAreaInsets();
   const parkList = (parks ?? []) as Park[];
+
+  const [preparedCount, setPreparedCount] = useState<number | null>(null);
+  const [preparedLoading, setPreparedLoading] = useState(true);
+  const [preparedFailed, setPreparedFailed] = useState(false);
+
+  // Consultar SQLite al regresar a Explorar, siempre para la cuenta actual.
+  useFocusEffect(useCallback(() => {
+    let cancelled = false;
+    setPreparedCount(null);
+    setPreparedFailed(false);
+    setPreparedLoading(true);
+
+    async function loadPreparedExcursions() {
+      try {
+        if (!accessToken) throw new Error("Sesión no disponible");
+        const ownerUserId = getUserIdFromToken(accessToken);
+        const drafts = await getLocalTrekkingDrafts(ownerUserId);
+        if (!cancelled) setPreparedCount(drafts.length);
+      } catch (error) {
+        if (!cancelled) {
+          setPreparedFailed(true);
+          console.warn("[Hito] No se pudieron cargar las preparaciones", error);
+        }
+      } finally {
+        if (!cancelled) setPreparedLoading(false);
+      }
+    }
+
+    void loadPreparedExcursions();
+    return () => { cancelled = true; };
+  }, [accessToken]));
 
   const [search, setSearch] = useState("");
   const [nearby, setNearby] = useState(false);
@@ -392,20 +474,32 @@ export default function ParksScreen() {
                 accessibilityLabel="Abrir mi perfil"
                 style={({ pressed }) => [s.profileButton, pressed && s.pressed]}
               >
-                <Svg width={25} height={25} viewBox="0 0 24 24" accessible={false}>
-                  <Path
-                    d="M12 12.1a4.55 4.55 0 1 0 0-9.1 4.55 4.55 0 0 0 0 9.1ZM4.1 19.4c0-3.6 3.45-5.9 7.9-5.9s7.9 2.3 7.9 5.9v.65c0 .65-.53 1.15-1.18 1.15H5.28c-.65 0-1.18-.5-1.18-1.15Z"
-                    fill={C.white}
-                  />
-                </Svg>
+                <Ionicons name="person-circle" size={32} color={C.white} />
               </Pressable>
             </View>
 
             {hasActiveTrekking && <ActiveTrekkingCard />}
 
+            <PreparedExcursionsCard
+              count={preparedCount}
+              loading={preparedLoading}
+              failed={preparedFailed}
+              onPress={() => {
+                // Mantener la misma protección que el acceso desde Escanear.
+                if (hasActiveTrekking) {
+                  Alert.alert(
+                    "Trekking en curso",
+                    "Debes finalizar tu recorrido activo antes de iniciar otra excursión."
+                  );
+                  return;
+                }
+                router.push("/(protected)/trekking/check-in");
+              }}
+            />
+
             <View style={s.searchArea}>
               <View style={s.searchBox}>
-                <Ionicons name="search-outline" size={21} color={C.secondary} />
+                <Ionicons name="search" size={21} color={C.secondary} />
                 <TextInput
                   value={search}
                   onChangeText={setSearch}
@@ -486,11 +580,20 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   list: { paddingHorizontal: 20, paddingTop: 22, flexGrow: 1 },
   pressed: { opacity: 0.72 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 26 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 20 },
   headerCopy: { flex: 1 },
   headerTitle: { color: C.white, fontSize: 32, fontWeight: "800", letterSpacing: -1.2, lineHeight: 38 },
   headerSubtitle: { color: C.secondary, fontSize: 13, marginTop: 7 },
-  profileButton: { width: 48, height: 48, backgroundColor: C.surface, borderRadius: 17, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.line },
+  profileButton: { width: 48, height: 48, backgroundColor: "#191A1D", borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  actionIcon: { width: 38, height: 38, borderRadius: 11, backgroundColor: "#090A0B", alignItems: "center", justifyContent: "center" },
+  preparedCard: {
+    flexDirection: "row", alignItems: "center", gap: 12,
+    backgroundColor: "#191A1D", borderRadius: 16, paddingHorizontal: 14,
+    paddingVertical: 10, minHeight: 58, marginBottom: 18,
+  },
+  preparedTitle: { flex: 1, color: C.white, fontSize: 14, fontWeight: "700" },
+  preparedBadge: { minWidth: 26, height: 26, paddingHorizontal: 7, borderRadius: 13, backgroundColor: "#34363B", alignItems: "center", justifyContent: "center" },
+  preparedBadgeText: { color: C.white, fontSize: 12, fontWeight: "800" },
   searchArea: { flexDirection: "row", gap: 10, marginBottom: 11 },
   searchBox: { flex: 1, height: 54, backgroundColor: C.surface, borderRadius: 17, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 11 },
   searchInput: { flex: 1, minWidth: 0, color: C.white, fontSize: 14, paddingVertical: 0 },
@@ -502,35 +605,14 @@ const s = StyleSheet.create({
   nearbyText: { color: C.lime, fontSize: 11, fontWeight: "700" },
   locationNote: { color: C.secondary, fontSize: 11, lineHeight: 16, marginTop: -10, marginBottom: 18 },
   activeCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 13,
-    backgroundColor: "#080808",
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#303030",
+    flexDirection: "row", alignItems: "center", gap: 12,
+    backgroundColor: "#292B2F", borderRadius: 16, paddingHorizontal: 14,
+    paddingVertical: 10, minHeight: 58, marginBottom: 10,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25, shadowRadius: 6, elevation: 3,
   },
-  activeIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 14,
-    backgroundColor: "#F5F5F7",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  activeCopy: { flex: 1, minWidth: 0, gap: 4 },
-  activeEyebrow: { color: "#A1A1A6", fontSize: 12, fontWeight: "500" },
-  activeTitle: { color: C.white, fontSize: 14, fontWeight: "700" },
-  activeChevron: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "#242424",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  activeTitle: { flex: 1, color: C.white, fontSize: 14, fontWeight: "700" },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 16 },
   sectionTitle: { color: C.white, fontSize: 21, fontWeight: "700", letterSpacing: -0.5 },
   sectionCount: { color: C.muted, fontSize: 11 },

@@ -37,6 +37,8 @@ import {
 } from "@/features/auth/utils/tokenIdentity";
 import {
   getLocalTrekkingDrafts,
+  getLocalTrekkingGroup,
+  deleteLocalTrekkingDraft,
 } from "@/features/trekking/storage/trekkingGroupStorage";
 import {
   startTrekkingByQr,
@@ -78,11 +80,16 @@ export default function TrekkingCheckInScreen() {
   const {
     accessToken,
     setActiveLocalTrekking,
+    activeLocalTrekking,
+    activeTrekking,
   } = useAuth();
 
   const ownerUserId = accessToken
     ? String(getUserIdFromToken(accessToken) ?? "")
     : "";
+
+  const hasActiveTrekking = activeLocalTrekking?.trekking.status === "IN_PROGRESS" || activeTrekking?.status === "IN_PROGRESS";
+  const [participantCounts, setParticipantCounts] = useState<Record<string, number>>({});
 
   const [permission, requestPermission] =
     useCameraPermissions();
@@ -115,6 +122,8 @@ export default function TrekkingCheckInScreen() {
 
   const scanningLock = useRef(false);
   const preparingLock = useRef(false);
+  const deletingLock = useRef(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // -------------------------------------------------------
   // CARGAR PREPARACIONES Y DATOS OFFLINE
@@ -137,6 +146,19 @@ export default function TrekkingCheckInScreen() {
         getCachedTrails(),
       ]);
 
+      const groups = await Promise.all(localDrafts.map(async (draft) => {
+        try {
+          return await getLocalTrekkingGroup(draft.local_id, ownerUserId);
+        } catch (error) {
+          console.warn("[Hito] No se pudo consultar el grupo", error);
+          return null;
+        }
+      }));
+      const counts: Record<string, number> = {};
+      for (const group of groups) {
+        if (group) counts[group.trekking.local_id] = group.participantCount;
+      }
+      setParticipantCounts(counts);
       setDrafts(localDrafts);
       setTrails(localTrails);
 
@@ -183,7 +205,11 @@ export default function TrekkingCheckInScreen() {
   // -------------------------------------------------------
 
   const handleOpenCamera = async () => {
-    if (preparingLock.current) return;
+    if (preparingLock.current || deletingLock.current || isLoading) return;
+    if (hasActiveTrekking) {
+      Alert.alert("Trekking en curso", "Debes finalizar tu recorrido activo antes de iniciar otra excursión.");
+      return;
+    }
 
     if (!selectedDraftId) {
       Alert.alert(
@@ -337,6 +363,53 @@ export default function TrekkingCheckInScreen() {
       `Sendero #${trailId}`;
   };
 
+  const confirmDeleteDraft = (draft: LocalTrekking) => {
+    if (deletingLock.current || preparingLock.current || isLoading || !ownerUserId) return;
+    deletingLock.current = true;
+    setIsDeleting(true);
+
+    const release = () => {
+      deletingLock.current = false;
+      setIsDeleting(false);
+    };
+
+    const removeDraft = async () => {
+      try {
+        const deleted = await deleteLocalTrekkingDraft(draft.local_id, ownerUserId);
+        if (!deleted) {
+          Alert.alert("No se pudo eliminar", "La excursión ya no está disponible como preparación.");
+        } else {
+          setDrafts(current => current.filter(item => item.local_id !== draft.local_id));
+          setSelectedDraftId(current => current === draft.local_id ? null : current);
+        }
+        await loadData();
+      } catch (error) {
+        console.warn("[Hito] No se pudo eliminar la preparación", error);
+        Alert.alert("No se pudo eliminar", "Vuelve a intentarlo.");
+      } finally {
+        release();
+      }
+    };
+
+    Alert.alert(
+      "¿Eliminar excursión?",
+      `Se eliminará la preparación de ${getTrailName(draft.trail_id)} y sus acompañantes registrados. Esta acción no se puede deshacer.`,
+      [
+        { text: "Cancelar", style: "cancel", onPress: release },
+        { text: "Eliminar", style: "destructive", onPress: () => { void removeDraft(); } },
+      ],
+      { cancelable: false },
+    );
+  };
+
+  const openDraftOptions = (draft: LocalTrekking) => {
+    if (deletingLock.current || preparingLock.current || isLoading) return;
+    Alert.alert(getTrailName(draft.trail_id), "Opciones de excursión", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Eliminar excursión", style: "destructive", onPress: () => confirmDeleteDraft(draft) },
+    ], { cancelable: true });
+  };
+
   // -------------------------------------------------------
   // CHECK-IN COMPLETADO
   // -------------------------------------------------------
@@ -371,9 +444,7 @@ export default function TrekkingCheckInScreen() {
             />
 
             <Text style={styles.noticeText}>
-              La conexión automática con el mapa
-              y el seguimiento GPS se integrará
-              en el siguiente avance.
+              Puedes consultar tu recorrido y registrar los checkpoints desde Trekking en curso.
             </Text>
           </View>
 
@@ -468,7 +539,7 @@ export default function TrekkingCheckInScreen() {
           <Ionicons
             name="chevron-back"
             size={24}
-            color={C.lime}
+            color={C.white}
           />
 
           <Text style={styles.backText}>
@@ -476,12 +547,8 @@ export default function TrekkingCheckInScreen() {
           </Text>
         </Pressable>
 
-        <Text style={styles.eyebrow}>
-          HITO / CHECK-IN
-        </Text>
-
         <Text style={styles.title}>
-          Iniciar excursión
+          Mis excursiones preparadas
         </Text>
 
         <Text style={styles.description}>
@@ -490,18 +557,13 @@ export default function TrekkingCheckInScreen() {
           llegar a la portería.
         </Text>
 
-        {/* EXCURSIONES PREPARADAS */}
-
-        <Text style={styles.sectionTitle}>
-          Excursiones preparadas
-        </Text>
 
         {isLoading ? (
           <ActivityIndicator color={C.lime} />
         ) : drafts.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons
-              name="clipboard-outline"
+              name="clipboard"
               size={29}
               color={C.secondary}
             />
@@ -520,47 +582,60 @@ export default function TrekkingCheckInScreen() {
             const selected =
               selectedDraftId === draft.local_id;
 
+            const count = participantCounts[draft.local_id];
+            const modality = count == null ? "Modalidad no disponible" : count > 1 ? `En grupo · ${count} personas` : "Individual · 1 persona";
             return (
-              <Pressable
+              <View
                 key={draft.local_id}
-                onPress={() =>
-                  setSelectedDraftId(draft.local_id)
-                }
-                style={[
-                  styles.draftCard,
-                  selected && styles.selectedCard,
-                ]}
+                style={[styles.draftCard, selected && styles.selectedCard]}
               >
-                <View style={styles.draftIcon}>
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected, disabled: isDownloading || isDeleting }}
+                  disabled={isDownloading || isDeleting}
+                  onPress={() => setSelectedDraftId(draft.local_id)}
+                  style={styles.draftSelection}
+                >
+                  <View style={styles.draftIcon}>
+                    <Ionicons
+                      name={count == null ? "trail-sign" : count > 1 ? "people" : "person"}
+                      size={27}
+                      color={C.white}
+                    />
+                  </View>
+
+                  <View style={styles.draftText}>
+                    <Text style={styles.draftName}>
+                      {getTrailName(draft.trail_id)}
+                    </Text>
+
+                    <Text style={styles.draftStatus}>
+                      {modality}
+                    </Text>
+                  </View>
+
                   <Ionicons
-                    name="trail-sign-outline"
-                    size={22}
-                    color={C.lime}
+                    name={
+                      selected
+                        ? "checkmark-circle"
+                        : "radio-button-off"
+                    }
+                    size={23}
+                    color={
+                      selected ? C.white : C.secondary
+                    }
                   />
-                </View>
-
-                <View style={styles.draftText}>
-                  <Text style={styles.draftName}>
-                    {getTrailName(draft.trail_id)}
-                  </Text>
-
-                  <Text style={styles.draftStatus}>
-                    Preparada · GPS desactivado
-                  </Text>
-                </View>
-
-                <Ionicons
-                  name={
-                    selected
-                      ? "radio-button-on"
-                      : "radio-button-off"
-                  }
-                  size={23}
-                  color={
-                    selected ? C.lime : C.secondary
-                  }
-                />
-              </Pressable>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Opciones de ${getTrailName(draft.trail_id)}`}
+                  disabled={isDownloading || isDeleting}
+                  onPress={() => openDraftOptions(draft)}
+                  style={({ pressed }) => [styles.draftOptions, pressed && { opacity: 0.6 }]}
+                >
+                  <Ionicons name="ellipsis-horizontal" size={23} color={C.white} />
+                </Pressable>
+              </View>
             );
           })
         )}
@@ -570,11 +645,11 @@ export default function TrekkingCheckInScreen() {
         <Pressable
           style={[
             styles.primaryButton,
-            (!selectedDraftId || isDownloading) &&
+            (!selectedDraftId || isDownloading || isDeleting || isLoading || hasActiveTrekking) &&
               styles.disabledButton,
           ]}
           disabled={
-            !selectedDraftId || isDownloading
+            !selectedDraftId || isDownloading || isDeleting || isLoading || hasActiveTrekking
           }
           onPress={handleOpenCamera}
         >
@@ -582,7 +657,7 @@ export default function TrekkingCheckInScreen() {
             <ActivityIndicator color={C.bg} />
           ) : (
             <Ionicons
-              name="qr-code-outline"
+              name="qr-code"
               size={21}
               color={C.bg}
             />
@@ -617,7 +692,7 @@ const styles = StyleSheet.create({
 
   content: {
     paddingHorizontal: 20,
-    paddingBottom: 40,
+    paddingBottom: 140,
   },
 
   backButton: {
@@ -629,7 +704,7 @@ const styles = StyleSheet.create({
   },
 
   backText: {
-    color: C.lime,
+    color: C.white,
     fontSize: 15,
     fontWeight: "600",
   },
@@ -700,16 +775,32 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
 
+  draftSelection: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+
+  draftOptions: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
   selectedCard: {
-    borderColor: C.lime,
-    backgroundColor: C.limeDim,
+    borderColor: C.white,
+    backgroundColor: "#292B2F",
   },
 
   draftIcon: {
     width: 42,
     height: 42,
     borderRadius: 13,
-    backgroundColor: C.limeDim,
+    backgroundColor: C.bg,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -732,7 +823,7 @@ const styles = StyleSheet.create({
 
   primaryButton: {
     minHeight: 56,
-    backgroundColor: C.lime,
+    backgroundColor: C.white,
     borderRadius: 15,
     flexDirection: "row",
     alignItems: "center",
