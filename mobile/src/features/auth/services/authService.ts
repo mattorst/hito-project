@@ -44,3 +44,20 @@ export async function register(
 
   return response.data;
 }
+
+export interface PrivacyStatus {
+  current_version: string;
+  accepted_version: string;
+  accepted_at: string | null;
+}
+
+export async function getPrivacyStatus(): Promise<PrivacyStatus> {
+  return (await api.get<PrivacyStatus>("/privacy/acceptance/")).data;
+}
+
+export async function acceptPrivacy(version: string): Promise<PrivacyStatus> {
+  return (await api.post<PrivacyStatus>("/privacy/acceptance/", {
+    privacy_accepted: true,
+    privacy_policy_version: version,
+  })).data;
+}

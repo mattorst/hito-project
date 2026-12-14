@@ -18,6 +18,8 @@ export interface RegisterRequest {
   email: string;
   password: string;
   password_confirm: string;
+  privacy_accepted: boolean;
+  privacy_policy_version: string;
 }
 
 export interface RegisterResponse {

@@ -25,6 +25,8 @@ import {
 } from "expo-router";
 
 import { Ionicons } from "@expo/vector-icons";
+import { PrivacyPolicy, PRIVACY_POLICY_VERSION } from "@/features/auth/components/PrivacyPolicy";
+import { acceptPrivacy, getPrivacyStatus } from "@/features/auth/services/authService";
 
 import {
   useAuth,
@@ -231,6 +233,26 @@ export default function ProfileScreen() {
   } = useAuth();
 
   const insets = useSafeAreaInsets();
+  const [privacyVisible, setPrivacyVisible] = useState(false);
+  const confirmPrivacy = async () => {
+    try {
+      const status = await getPrivacyStatus();
+      if (status.current_version !== PRIVACY_POLICY_VERSION) {
+        Alert.alert("Privacidad", "Actualiza Hito para consultar la versión vigente.");
+        return;
+      }
+      if (status.accepted_version === status.current_version && status.accepted_at) {
+        Alert.alert("Privacidad", "Ya confirmaste la lectura de esta versión.");
+        return;
+      }
+      Alert.alert("Confirmar lectura", "¿Has leído la política de privacidad de esta versión?", [
+        { text: "Cancelar", style: "cancel" },
+        { text: "Confirmar", onPress: () => { void acceptPrivacy(PRIVACY_POLICY_VERSION).then(() => Alert.alert("Privacidad", "Confirmación registrada.")).catch(() => Alert.alert("Privacidad", "No se pudo registrar la confirmación. Inténtalo con conexión.")); } },
+      ]);
+    } catch {
+      Alert.alert("Privacidad", "No se pudo consultar el estado. Inténtalo con conexión.");
+    }
+  };
 
   // -------------------------------------------------------
   // ESTADOS
@@ -508,6 +530,7 @@ export default function ProfileScreen() {
       style={styles.container}
       edges={["top", "left", "right"]}
     >
+      <PrivacyPolicy visible={privacyVisible} onClose={() => setPrivacyVisible(false)} />
       <StatusBar
         barStyle="light-content"
         backgroundColor={C.bg}
@@ -730,6 +753,12 @@ export default function ProfileScreen() {
             value={displayEmail}
             last
           />
+        </View>
+
+        <Text style={styles.groupLabel}>PRIVACIDAD</Text>
+        <View style={styles.menuGroup}>
+          <MenuItem icon="shield-checkmark-outline" title="Política de privacidad" subtitle="Disponible sin conexión" onPress={() => setPrivacyVisible(true)} />
+          <MenuItem icon="checkmark-circle-outline" title="Confirmar lectura" subtitle="Consultar o registrar la confirmación" onPress={() => { void confirmPrivacy(); }} last />
         </View>
 
         {/* CERRAR SESIÓN */}
