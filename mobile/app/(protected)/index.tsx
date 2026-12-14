@@ -50,7 +50,7 @@ type ParkDistance = { distanceKm: number; isApproximate: true };
 
 const PARK_ASSETS: Record<string, { image: number; region: string }> = {
   "1": { image: require("../../assets/torres.jpg"), region: "Magallanes, Chile" },
-  "2": { image: require("../../assets/altoslircay.jpg"), region: "Región del Maule" },
+  "2": { image: require("../../assets/parquelircay.webp"), region: "Región del Maule" },
 };
 
 // Portada del Parque Nacional Radal Siete Tazas (primera foto de El Bolsón).

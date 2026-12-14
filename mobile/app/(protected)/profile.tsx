@@ -494,11 +494,11 @@ export default function ProfileScreen() {
   };
 
   const openReportedIncidents = () => {
-    router.push("/trekking/report-statuses");
+    router.push({ pathname: "/trekking/report-statuses", params: { mode: "incident", from: "profile" } });
   };
 
   const openSosRequests = () => {
-    router.push("/trekking/report-statuses");
+    router.push({ pathname: "/trekking/report-statuses", params: { mode: "rescue", from: "profile" } });
   };
 
   const confirmLogout = () => {
